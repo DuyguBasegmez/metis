@@ -48,23 +48,29 @@ flowchart TB
     G["Tetikleyici kapı<br/>kurallar → Jev → yedek kurallar → I4"]
   end
   subgraph SYS2["System 2 · nasıl yardım? (Tutor araç döngüsü)"]
-    P["Algı<br/>ekran görüntüsü · görünen sayfalar · şekiller<br/>belge haritası · öğrenci modeli · öğretim notları"]
-    T["Claude<br/>aracı seçer → sonucu görür → devam eder"]
-    I["Değişmez katmanı<br/>I1 · I5 · komut doğrulayıcı · I6"]
+    P["Algı<br/>ekran görüntüsü · görünen sayfalar · şekiller<br/>belge haritası · öğrenci modeli · öğretim notları<br/>PDF içeriği veri olarak (I6)"]
+    T["Claude<br/>aracı seçer → sonucu görür → devam eder<br/>tur bütçesi: 12 araç, 45 sn (I5)"]
+    X["Araçlar<br/>belge · kontrol · test · öğrenci modeli"]
+    C["Tuval araçları<br/>vurgula · işaretle · yaz · git · sil"]
+    I["Değişmez katmanı<br/>I1 · komut doğrulayıcı · 25 eleman"]
     P --> T
-    T -->|araç çağrısı| I
+    T -->|araç çağrısı| X
+    T -->|araç çağrısı| C
+    C --> I
     I -->|ret + nedeni| T
+    X -->|sonuç| T
   end
   S -->|olay + bağlam| G
   S -->|soru| T
   G -->|stay_silent| L[("Karar günlüğü<br/>Neden? paneli")]
   G -->|offer_help_softly| O["Tuvalde teklif"]
-  G -->|step_in_now · teklif kabulü| T
-  I --> X["Araçlar<br/>belge · tuval · kontrol · test · öğrenci modeli"]
+  G -->|step_in_now · teklif kabulü · test sonucu| T
   X --> V["SymPy doğrulayıcı"]
-  X -->|"SSE: metin + tuval komutları"| S
+  I -->|"SSE: tuval komutları"| S
+  T -->|"SSE: metin"| S
   T --> L
   T -. tur sonrası .-> R["Yansıtma (Hermes tarzı)<br/>kanıtlı öğretim notları"]
+  R -->|Öğrendim| L
   R -. sonraki tur .-> P
 ```
 
@@ -75,7 +81,7 @@ flowchart TB
 | **Algı (bağlam)** | *Odak + çevresel görüş.* Tam metin yalnızca ekrandaki sayfalardan gelir. Belgenin geri kalanı, her sayfa için tek satırlık bir **belge haritasıyla** (başlıklar, terimler, şekiller) konuşmanın başında bir kez verilir ve cache'te kalır; ajan gerekeni kendisi okur ya da arar (benzerlik skoruna dayalı RAG değil, ajanın kendi kararı). Ekran görüntüsü, PDF'teki **şekiller** (id, konum, altyazı), tuval durumu, öğrenci modeli ve öğretim notları da her turun bağlamındadır. PDF içeriği her zaman `<document>` etiketinde, veri olarak gider (I6). | `prompts.py`, `doc_map.py`, `figures.py` |
 | **Karar (System 1)** | Her olayda ucuz kurallar, sonra Jev: üç sorunun (müdahale, yardım türü, öğrenci takıldı mı) olasılıkları ve güven değeri. 1,5 sn'de cevap yoksa ya da güven düşükse kurallar karar verir. Teklif sıklığı I4 ile sınırlı. | `trigger.py` |
 | **Eylem (System 2)** | Messages API üzerinde kendi araç döngümüz: akışlı (streaming) yanıt, yalnızca eklenen geçmiş ve prompt caching. Model her turda hangi aracı hangi sırayla çağıracağını seçer; hatalı bir araç çağrısında hatayı okuyup düzeltir. | `tutor.py`, `turns.py` |
-| **Değişmez katmanı** | Araçları saran decorator'lar. Model asla ham koordinat vermez: hedefi adlandırır (metin, eleman id'si, kontrol edilmiş satır, şekil), konumu kod hesaplar. Kırmızı işaret yalnızca doğrulayıcı onaylarsa (I1); tur başına araç, süre ve eleman bütçesi (I5). İhlal reddedilir ve nedeni modele bildirilir. | `invariants.py`, `geometry.py` |
+| **Değişmez katmanı** | Araçları saran decorator'lar. Model asla ham koordinat vermez: hedefi adlandırır (metin, eleman id'si, kontrol edilmiş satır, şekil), konumu kod hesaplar. Tuval araçlarını sarar: kırmızı işaret yalnızca doğrulayıcı onaylarsa (I1), koordinatlar belgenin içinde, tur başına en fazla 25 eleman. Araç sayısı ve süre bütçesi (I5) döngünün kendisinde. İhlal reddedilir ve nedeni modele bildirilir. | `invariants.py`, `geometry.py` |
 | **Hafıza ve öğrenme** | Konuşma, karar günlüğü ve kontrol sonuçları Postgres'te. Öğrenci modeli kanıtla güncellenir (BKT, hata hipotezleri, I3). Her turdan sonra arka planda bir **yansıtma** çalışır ve bu öğrenci için neyin işe yaradığını kanıtıyla not eder; notlar öğrenciye aittir, yeni belgelere de taşınır. | `learning.py`, `reflection.py` |
 
 Her tur karar günlüğüne çağrılan araçlar, token, maliyet ve kullanılan öğretim notlarıyla yazılır; arayüzde **Neden?** paneli bunu gösterir.
