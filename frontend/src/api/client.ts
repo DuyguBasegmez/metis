@@ -141,6 +141,12 @@ export async function postEvent(event: MetisEvent): Promise<EventAccepted> {
   })
 }
 
+/** Dev tool: Metis forgets this document (history, decisions, learner model, quizzes, checks). */
+export function resetMemory(docId: string): Promise<{ ok: boolean; deleted: Record<string, number> }> {
+  if (IS_MOCK) return Promise.resolve({ ok: true, deleted: {} })
+  return request(`/api/documents/${encodeURIComponent(docId)}/reset-memory`, { method: 'POST' })
+}
+
 /** Grades a quiz. The answer key stays on the server; Metis may follow up with a turn (cause "quiz"). */
 export async function submitQuizAnswers(quizId: string, body: QuizAnswers): Promise<QuizResult> {
   if (IS_MOCK) {

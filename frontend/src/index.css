@@ -403,6 +403,27 @@ button {
   margin: 8px 0;
 }
 
+.debug-reset {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+  padding-top: 8px;
+  border-top: 1px solid #ecebf3;
+}
+.debug-reset label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.debug-danger {
+  align-self: flex-start;
+  color: #b3261e;
+}
+.debug-error {
+  color: #b3261e;
+}
+
 .debug-shot {
   width: 100%;
   border: 1px solid #e3e3e8;
