@@ -1,33 +1,324 @@
 {
-  "_doc": "Check-my-work set (SCOPE-v2.md 9). lines = typed ground truth, 1 line per handwritten line. first_error = 1-based number of the first wrong line, or null if the solution is correct. Optional image = file in data/handwritten/ (handwritten version of the same lines), used by the end-to-end and ablation suites.",
-  "samples": [
-    {"id": "c01", "kind": "equation", "lines": ["3x - 5 = 10", "3x = 15", "x = 5"], "first_error": null},
-    {"id": "c02", "kind": "expr", "lines": ["(x+2)(x-3)", "x^2 - 3x + 2x - 6", "x^2 - x - 6"], "first_error": null},
-    {"id": "c03", "kind": "equation", "lines": ["x^2 - 5x + 6 = 0", "(x-2)(x-3) = 0"], "first_error": null},
-    {"id": "c04", "kind": "expr", "lines": ["(a+b)^2 - (a-b)^2", "a^2 + 2ab + b^2 - (a^2 - 2ab + b^2)", "4ab"], "first_error": null},
-    {"id": "c05", "kind": "expr", "lines": ["2^3 · 2^4", "2^7", "128"], "first_error": null},
-    {"id": "c06", "kind": "equation", "lines": ["(x+1)/2 = 3", "x + 1 = 6", "x = 5"], "first_error": null},
-    {"id": "c07", "kind": "expr", "lines": ["sin(x)^2 + cos(x)^2 + tan(x)cos(x)", "1 + sin(x)"], "first_error": null},
-    {"id": "c08", "kind": "equation", "lines": ["x/2 = x/3 + 1", "3x = 2x + 6", "x = 6"], "first_error": null},
-    {"id": "c09", "kind": "equation", "lines": ["sqrt(x+3) = x - 3", "x + 3 = (x-3)^2", "x^2 - 7x + 6 = 0"], "first_error": null, "note": "squaring: implication_only warning, never red"},
-    {"id": "c10", "kind": "equation", "lines": ["0,5x = 2", "x = 4"], "first_error": null, "note": "Turkish decimal comma"},
-    {"id": "c11", "kind": "equation", "lines": ["x + 2 = 5", "x = 3 ✓"], "first_error": null, "note": "unparseable mark: must be unverified, never red"},
-
-    {"id": "e01", "kind": "equation", "lines": ["2x + 3 = 11", "2x = 14", "x = 7"], "first_error": 2},
-    {"id": "e02", "kind": "equation", "lines": ["5x - 4 = 2x + 8", "3x = 4", "x = 4/3"], "first_error": 2},
-    {"id": "e03", "kind": "expr", "lines": ["(x+3)^2", "x^2 + 9"], "first_error": 2},
-    {"id": "e04", "kind": "expr", "lines": ["(x-4)(x+4)", "x^2 - 8x - 16"], "first_error": 2},
-    {"id": "e05", "kind": "equation", "lines": ["x/3 + 2 = 5", "x/3 = 3", "x = 1"], "first_error": 3},
-    {"id": "e06", "kind": "expr", "lines": ["3(x - 2) + 4", "3x - 2 + 4", "3x + 2"], "first_error": 2},
-    {"id": "e07", "kind": "expr", "lines": ["2^3 · 2^4", "2^12"], "first_error": 2},
-    {"id": "e08", "kind": "equation", "lines": ["4(x+1) = 2x + 10", "4x + 4 = 2x + 10", "2x = 14", "x = 7"], "first_error": 3},
-    {"id": "e09", "kind": "expr", "lines": ["(2x)^3", "6x^3"], "first_error": 2},
-    {"id": "e10", "kind": "equation", "lines": ["x^2 = 9", "x = 3"], "first_error": 2, "note": "lost solution x = -3"},
-    {"id": "e11", "kind": "expr", "lines": ["x^2 + 5x + 6", "(x+1)(x+6)"], "first_error": 2},
-    {"id": "e12", "kind": "expr", "lines": ["1/2 + 1/3", "2/5"], "first_error": 2},
-    {"id": "e13", "kind": "equation", "lines": ["3x + 7 = 1", "3x = 8", "x = 8/3"], "first_error": 2},
-    {"id": "e14", "kind": "expr", "lines": ["sqrt(16) + sqrt(9)", "sqrt(25)", "5"], "first_error": 2},
-    {"id": "e15", "kind": "equation", "lines": ["2(x - 3) = 4", "2x - 3 = 4", "2x = 7", "x = 7/2"], "first_error": 2},
-    {"id": "e16", "kind": "expr", "lines": ["(x^2)^3 · x", "x^6 · x", "x^6"], "first_error": 3}
-  ]
+ "_doc": "Check-my-work set (SCOPE-v2.md 9). lines = typed ground truth, 1 line per handwritten line. first_error = 1-based number of the first wrong line, or null if the solution is correct. Optional image = file in data/handwritten/ (handwritten version of the same lines), used by the end-to-end and ablation suites.",
+ "samples": [
+  {
+   "id": "c01",
+   "kind": "equation",
+   "lines": [
+    "3x - 5 = 10",
+    "3x = 15",
+    "x = 5"
+   ],
+   "first_error": null,
+   "image": "syn-c01.png",
+   "synthetic": true
+  },
+  {
+   "id": "c02",
+   "kind": "expr",
+   "lines": [
+    "(x+2)(x-3)",
+    "x^2 - 3x + 2x - 6",
+    "x^2 - x - 6"
+   ],
+   "first_error": null,
+   "image": "syn-c02.png",
+   "synthetic": true
+  },
+  {
+   "id": "c03",
+   "kind": "equation",
+   "lines": [
+    "x^2 - 5x + 6 = 0",
+    "(x-2)(x-3) = 0"
+   ],
+   "first_error": null,
+   "image": "syn-c03.png",
+   "synthetic": true
+  },
+  {
+   "id": "c04",
+   "kind": "expr",
+   "lines": [
+    "(a+b)^2 - (a-b)^2",
+    "a^2 + 2ab + b^2 - (a^2 - 2ab + b^2)",
+    "4ab"
+   ],
+   "first_error": null,
+   "image": "syn-c04.png",
+   "synthetic": true
+  },
+  {
+   "id": "c05",
+   "kind": "expr",
+   "lines": [
+    "2^3 · 2^4",
+    "2^7",
+    "128"
+   ],
+   "first_error": null,
+   "image": "syn-c05.png",
+   "synthetic": true
+  },
+  {
+   "id": "c06",
+   "kind": "equation",
+   "lines": [
+    "(x+1)/2 = 3",
+    "x + 1 = 6",
+    "x = 5"
+   ],
+   "first_error": null,
+   "image": "syn-c06.png",
+   "synthetic": true
+  },
+  {
+   "id": "c07",
+   "kind": "expr",
+   "lines": [
+    "sin(x)^2 + cos(x)^2 + tan(x)cos(x)",
+    "1 + sin(x)"
+   ],
+   "first_error": null,
+   "image": "syn-c07.png",
+   "synthetic": true
+  },
+  {
+   "id": "c08",
+   "kind": "equation",
+   "lines": [
+    "x/2 = x/3 + 1",
+    "3x = 2x + 6",
+    "x = 6"
+   ],
+   "first_error": null,
+   "image": "syn-c08.png",
+   "synthetic": true
+  },
+  {
+   "id": "c09",
+   "kind": "equation",
+   "lines": [
+    "sqrt(x+3) = x - 3",
+    "x + 3 = (x-3)^2",
+    "x^2 - 7x + 6 = 0"
+   ],
+   "first_error": null,
+   "note": "squaring: implication_only warning, never red",
+   "image": "syn-c09.png",
+   "synthetic": true
+  },
+  {
+   "id": "c10",
+   "kind": "equation",
+   "lines": [
+    "0,5x = 2",
+    "x = 4"
+   ],
+   "first_error": null,
+   "note": "Turkish decimal comma",
+   "image": "syn-c10.png",
+   "synthetic": true
+  },
+  {
+   "id": "c11",
+   "kind": "equation",
+   "lines": [
+    "x + 2 = 5",
+    "x = 3 ✓"
+   ],
+   "first_error": null,
+   "note": "unparseable mark: must be unverified, never red",
+   "image": "syn-c11.png",
+   "synthetic": true
+  },
+  {
+   "id": "e01",
+   "kind": "equation",
+   "lines": [
+    "2x + 3 = 11",
+    "2x = 14",
+    "x = 7"
+   ],
+   "first_error": 2,
+   "image": "syn-e01.png",
+   "synthetic": true
+  },
+  {
+   "id": "e02",
+   "kind": "equation",
+   "lines": [
+    "5x - 4 = 2x + 8",
+    "3x = 4",
+    "x = 4/3"
+   ],
+   "first_error": 2,
+   "image": "syn-e02.png",
+   "synthetic": true
+  },
+  {
+   "id": "e03",
+   "kind": "expr",
+   "lines": [
+    "(x+3)^2",
+    "x^2 + 9"
+   ],
+   "first_error": 2,
+   "image": "syn-e03.png",
+   "synthetic": true
+  },
+  {
+   "id": "e04",
+   "kind": "expr",
+   "lines": [
+    "(x-4)(x+4)",
+    "x^2 - 8x - 16"
+   ],
+   "first_error": 2,
+   "image": "syn-e04.png",
+   "synthetic": true
+  },
+  {
+   "id": "e05",
+   "kind": "equation",
+   "lines": [
+    "x/3 + 2 = 5",
+    "x/3 = 3",
+    "x = 1"
+   ],
+   "first_error": 3,
+   "image": "syn-e05.png",
+   "synthetic": true
+  },
+  {
+   "id": "e06",
+   "kind": "expr",
+   "lines": [
+    "3(x - 2) + 4",
+    "3x - 2 + 4",
+    "3x + 2"
+   ],
+   "first_error": 2,
+   "image": "syn-e06.png",
+   "synthetic": true
+  },
+  {
+   "id": "e07",
+   "kind": "expr",
+   "lines": [
+    "2^3 · 2^4",
+    "2^12"
+   ],
+   "first_error": 2,
+   "image": "syn-e07.png",
+   "synthetic": true
+  },
+  {
+   "id": "e08",
+   "kind": "equation",
+   "lines": [
+    "4(x+1) = 2x + 10",
+    "4x + 4 = 2x + 10",
+    "2x = 14",
+    "x = 7"
+   ],
+   "first_error": 3,
+   "image": "syn-e08.png",
+   "synthetic": true
+  },
+  {
+   "id": "e09",
+   "kind": "expr",
+   "lines": [
+    "(2x)^3",
+    "6x^3"
+   ],
+   "first_error": 2,
+   "image": "syn-e09.png",
+   "synthetic": true
+  },
+  {
+   "id": "e10",
+   "kind": "equation",
+   "lines": [
+    "x^2 = 9",
+    "x = 3"
+   ],
+   "first_error": 2,
+   "note": "lost solution x = -3",
+   "image": "syn-e10.png",
+   "synthetic": true
+  },
+  {
+   "id": "e11",
+   "kind": "expr",
+   "lines": [
+    "x^2 + 5x + 6",
+    "(x+1)(x+6)"
+   ],
+   "first_error": 2,
+   "image": "syn-e11.png",
+   "synthetic": true
+  },
+  {
+   "id": "e12",
+   "kind": "expr",
+   "lines": [
+    "1/2 + 1/3",
+    "2/5"
+   ],
+   "first_error": 2,
+   "image": "syn-e12.png",
+   "synthetic": true
+  },
+  {
+   "id": "e13",
+   "kind": "equation",
+   "lines": [
+    "3x + 7 = 1",
+    "3x = 8",
+    "x = 8/3"
+   ],
+   "first_error": 2,
+   "image": "syn-e13.png",
+   "synthetic": true
+  },
+  {
+   "id": "e14",
+   "kind": "expr",
+   "lines": [
+    "sqrt(16) + sqrt(9)",
+    "sqrt(25)",
+    "5"
+   ],
+   "first_error": 2,
+   "image": "syn-e14.png",
+   "synthetic": true
+  },
+  {
+   "id": "e15",
+   "kind": "equation",
+   "lines": [
+    "2(x - 3) = 4",
+    "2x - 3 = 4",
+    "2x = 7",
+    "x = 7/2"
+   ],
+   "first_error": 2,
+   "image": "syn-e15.png",
+   "synthetic": true
+  },
+  {
+   "id": "e16",
+   "kind": "expr",
+   "lines": [
+    "(x^2)^3 · x",
+    "x^6 · x",
+    "x^6"
+   ],
+   "first_error": 3,
+   "image": "syn-e16.png",
+   "synthetic": true
+  }
+ ]
 }

@@ -1,6 +1,6 @@
 {
-  "ts": "2026-12-19 10:26 UTC",
-  "table_md": "| Suite | Set | Result |\n|---|---|---|\n| Verifier (typed lines) | 27 solutions, 16 with a planted error | first-error localisation **100 %** · false red marks **0 %** · unverified lines 2 % · p50 9 ms |\n| Check my work + ablation | – | skipped: no handwritten images in eval/data/handwritten yet |\n| Trigger gate | – | skipped: hook trigger_decision missing (B) |\n| Hint quality | – | skipped: hook generate_hint missing (B) |",
+  "ts": "2026-12-19 10:51 UTC",
+  "table_md": "| Suite | Set | Result |\n|---|---|---|\n| Verifier (typed lines) | 27 solutions, 16 with a planted error | first-error localisation **100 %** · false red marks **0 %** · unverified lines 2 % · p50 9 ms |\n| Check my work + ablation | – | skipped: hooks transcribe_lines / vision_only_first_error missing (B) |\n| Trigger gate | – | skipped: hook trigger_decision missing (B) |\n| Hint quality | – | skipped: hook generate_hint missing (B) |",
   "results": {
     "verifier": {
       "n": 27,
@@ -9,7 +9,7 @@
       "false_red_rate": 0.0,
       "false_red_ids": [],
       "unverified_rate": 0.022222222222222223,
-      "p50_ms": 9.072999935597181,
+      "p50_ms": 9.366875048726797,
       "details": [
         {
           "id": "c01",
@@ -428,7 +428,7 @@
       ]
     },
     "check_my_work": {
-      "skipped": "no handwritten images in eval/data/handwritten yet"
+      "skipped": "hooks transcribe_lines / vision_only_first_error missing (B)"
     },
     "trigger": {
       "skipped": "hook trigger_decision missing (B)"

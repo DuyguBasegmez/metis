@@ -95,7 +95,11 @@ async def suite_verifier() -> dict:
 
 
 async def suite_check_my_work() -> dict:
-    """End to end on handwritten images: vision transcription -> Verifier, and the ablation (vision only)."""
+    """End to end on handwritten images: vision transcription -> Verifier, and the ablation (vision only).
+
+    Synthetic images (eval/tools/make_synthetic.py, handwriting fonts) and real handwritten samples
+    are scored separately: only the real ones count as the headline number.
+    """
     transcribe = get_hook("transcribe_lines")
     vision_only = get_hook("vision_only_first_error")
     samples = [s for s in load("check_my_work.json")["samples"] if s.get("image")]
@@ -103,19 +107,31 @@ async def suite_check_my_work() -> dict:
         return {"skipped": "no handwritten images in eval/data/handwritten yet"}
     if transcribe is None and vision_only is None:
         return {"skipped": "hooks transcribe_lines / vision_only_first_error missing (B)"}
+    out = {}
+    for group, subset in (("real", [s for s in samples if not s.get("synthetic")]),
+                          ("synthetic", [s for s in samples if s.get("synthetic")])):
+        if subset:
+            out[group] = await _check_group(subset, transcribe, vision_only)
+    return out
 
+
+async def _check_group(samples: list[dict], transcribe, vision_only) -> dict:
     from app.verifier import verify_steps
 
     out: dict = {"n": len(samples)}
     if transcribe is not None:
-        predicted, transcript_ok = {}, 0
+        predicted, transcript_ok, misread = {}, 0, []
         for s in samples:
             img = (DATA / "handwritten" / s["image"]).read_bytes()
             lines = await transcribe(img, len(s["lines"]))
-            transcript_ok += _same_lines(lines, s["lines"])
+            if _same_lines(lines, s["lines"]):
+                transcript_ok += 1
+            else:
+                misread.append({"id": s["id"], "read": lines, "truth": s["lines"]})
             predicted[s["id"]] = marks_from_verifier(await verify_steps(lines, s["kind"]))
         out["with_verifier"] = score_marks(samples, predicted)
         out["transcription_exact_rate"] = transcript_ok / len(samples)
+        out["misreads"] = misread
     if vision_only is not None:
         predicted = {}
         for s in samples:
@@ -266,15 +282,19 @@ def table(results: dict) -> str:
         )
     c = results.get("check_my_work")
     if c and "skipped" not in c:
-        if "with_verifier" in c:
-            w = c["with_verifier"]
-            rows.append(f"| Check my work, vision + Verifier | {c['n']} handwritten | localisation "
-                        f"{pct(w['localisation_accuracy'])} · **false red marks {pct(w['false_red_rate'])}** · "
-                        f"unverified {pct(w['unverified_rate'])} · exact transcription {pct(c['transcription_exact_rate'])} |")
-        if "vision_only" in c:
-            w = c["vision_only"]
-            rows.append(f"| Ablation: vision only, no Verifier | {c['n']} handwritten | localisation "
-                        f"{pct(w['localisation_accuracy'])} · **false red marks {pct(w['false_red_rate'])}** |")
+        for group, label in (("real", "handwritten"), ("synthetic", "synthetic handwriting (fonts)")):
+            g = c.get(group)
+            if not g:
+                continue
+            if "with_verifier" in g:
+                w = g["with_verifier"]
+                rows.append(f"| Check my work, vision + Verifier | {g['n']} {label} | localisation "
+                            f"{pct(w['localisation_accuracy'])} · **false red marks {pct(w['false_red_rate'])}** · "
+                            f"unverified {pct(w['unverified_rate'])} · exact transcription {pct(g['transcription_exact_rate'])} |")
+            if "vision_only" in g:
+                w = g["vision_only"]
+                rows.append(f"| Ablation: vision only, no Verifier | {g['n']} {label} | localisation "
+                            f"{pct(w['localisation_accuracy'])} · **false red marks {pct(w['false_red_rate'])}** |")
     elif c:
         rows.append(f"| Check my work + ablation | – | skipped: {c['skipped']} |")
     t = results.get("trigger")
