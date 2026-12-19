@@ -68,6 +68,8 @@ class TurnCtx:
     state: dict = field(default_factory=dict)
 
     def text(self, text: str) -> None:
+        if text.strip():
+            self.state["text_sent"] = True
         self.hub.publish(self.doc_id, TextDeltaEvent(turn_id=self.turn_id, text=text))
 
     def tool_status(self, tool: str, status: Literal["started", "done", "error"], label: str) -> None:

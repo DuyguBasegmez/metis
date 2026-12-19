@@ -56,7 +56,8 @@ async def learner_context(learner: Learner, doc_id: str, notes: list[str] | None
         log.info("learner brief unavailable for %s: %s", doc_id, e)
         brief = "Learner: no observations yet."
     if notes:
-        brief += "\nTeaching notes (what has worked for this student):\n" + "\n".join(f"- {n}" for n in notes)
+        brief += ("\nTeaching notes (learned from this student's own reactions; follow them unless new evidence "
+                  "says otherwise):\n" + "\n".join(f"- {n}" for n in notes))
     return brief
 
 

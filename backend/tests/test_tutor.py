@@ -127,9 +127,12 @@ async def test_time_budget_stops_turn_and_history_stays_valid():
     async with hub.subscribe(DOC) as q:
         turns.start(DOC, "chat", request=chat())
         await turns.drain()
-        names = [n for n, _ in drain(q)]
+        events = drain(q)
+        names = [n for n, _ in events]
     assert names[-1] == "done"
     assert decisions.records(DOC)[0].payload["budget_hit"] == "time"
+    said = "".join(d["text"] if isinstance(d, dict) else getattr(d, "text", "") for n, d in events if n == "text_delta")
+    assert "zaman sınırına takıldı" in said  # the student is told, never left with silence
     assert [m["role"] for m in history.messages(DOC)] == ["user"]
 
 
