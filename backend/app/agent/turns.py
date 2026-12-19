@@ -69,9 +69,10 @@ class Tutor(Protocol):
 
 
 class TurnManager:
-    def __init__(self, hub: StreamHub, tutor: Tutor) -> None:
+    def __init__(self, hub: StreamHub, tutor: Tutor, decisions=None) -> None:
         self.hub = hub
         self.tutor = tutor
+        self.decisions = decisions  # app.agent.decision_log.DecisionLog; None → publish only
         self._locks: dict[str, asyncio.Lock] = {}
         self._tasks: set[asyncio.Task] = set()  # keep references so tasks aren't GC'd mid-turn
 
@@ -98,6 +99,12 @@ class TurnManager:
     ) -> str | None:
         """Start a proactive turn only if the document is idle; otherwise log `dropped_busy`."""
         if self.is_busy(doc_id):
+            if self.decisions is not None:
+                self.decisions.record(
+                    doc_id, trigger=trigger, chosen="dropped_busy",
+                    rationale="A turn is already running for this document.",
+                )
+                return None
             self.hub.publish(
                 doc_id,
                 DecisionEvent(

@@ -1,12 +1,17 @@
+import logging
+
 from fastapi import FastAPI, Request
 from starlette.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 
-from app.api import chat, health, stream
+from app.api import chat, decisions, health, stream
+
+# Our own loggers (app.*) at INFO; uvicorn only configures its own. Never log uploaded content.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(title="Metis")
 
-for module in (health, stream, chat):
+for module in (health, stream, chat, decisions):
     app.include_router(module.router, prefix="/api")
 
 
