@@ -50,10 +50,12 @@ async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
     code = {
         400: "bad_request", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict",
         413: "too_large", 422: "invalid", 429: "rate_limited",
-    }.get(
-        exc.status_code, "error"
+    }.get(exc.status_code, "error")
+    return JSONResponse(
+        {"error": {"code": code, "message": str(exc.detail)}},
+        status_code=exc.status_code,
+        headers=getattr(exc, "headers", None),  # e.g. Retry-After on 429
     )
-    return JSONResponse({"error": {"code": code, "message": str(exc.detail)}}, status_code=exc.status_code)
 
 
 @app.exception_handler(RequestValidationError)

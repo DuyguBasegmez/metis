@@ -19,6 +19,7 @@ pytestmark = [
 ]
 
 PASSWORD = "uzun-ve-gizli-şifre"
+COOKIE = "__Host-metis_session"
 
 
 def _run(coro):
@@ -42,7 +43,10 @@ def schema():
 
 @pytest.fixture(autouse=True)
 def no_rate_limit(monkeypatch):
+    from app.auth.service import LoginThrottle
+
     monkeypatch.setattr("app.ratelimit.LIMITS", [])
+    monkeypatch.setattr("app.auth.service.throttle", LoginThrottle())
 
 
 def client() -> TestClient:
@@ -68,7 +72,7 @@ def test_signup_sets_a_hardened_cookie_and_me_works():
     r = c.post("/api/auth/signup", json={"email": " Ada@Example.com ", "password": PASSWORD})
     assert r.status_code == 201 and r.json()["email"] == "ada@example.com"
     cookie = r.headers["set-cookie"].lower()
-    for flag in ("metis_session=", "httponly", "secure", "samesite=lax", "path=/", "max-age=604800"):
+    for flag in ("__host-metis_session=", "httponly", "secure", "samesite=lax", "path=/", "max-age=604800"):
         assert flag in cookie
     assert r.headers["cache-control"] == "no-store"
     assert c.get("/api/auth/me").json()["email"] == "ada@example.com"
@@ -80,7 +84,7 @@ def test_secrets_are_not_stored_in_clear():
 
     c = client()
     signup(c, "clear@example.com")
-    token = c.cookies["metis_session"]
+    token = c.cookies[COOKIE]
 
     async def read():
         async with SessionLocal() as s:
@@ -102,12 +106,52 @@ def test_duplicate_email_and_bad_input():
     assert c.post("/api/auth/signup", json={"email": "x@y.co", "password": "kısa"}).status_code == 422
     assert c.post("/api/auth/signup", json={"email": "not-an-email", "password": PASSWORD}).status_code == 422
     assert c.post("/api/auth/signup", json={"email": "x@y.co", "password": "x" * 129}).status_code == 422
+    for weak in ["password123", "12345678", "aaaaaaaa", "dup-user@example.com", "my-dup-user-pw"]:
+        r = c.post("/api/auth/signup", json={"email": "dup-user@example.com", "password": weak})
+        assert r.status_code == 422, weak
+    assert "kolay" in c.post("/api/auth/signup", json={"email": "z@y.co", "password": "qwertyuiop"}).json()["error"]["message"]
+    for bad in ["a@b..c", "a@localhost", '"x"<a@b.co>', "a,b@c.co"]:
+        assert c.post("/api/auth/signup", json={"email": bad, "password": PASSWORD}).status_code == 422, bad
+
+
+def test_unicode_password_is_normalized():
+    c = client()
+    composed, decomposed = "çalışkan-öğrenci", "c\u0327alıs\u0327kan-o\u0308g\u0306renci"
+    assert composed != decomposed
+    r = c.post("/api/auth/signup", json={"email": "nfkc@example.com", "password": composed})
+    assert r.status_code == 201
+    assert client().post("/api/auth/login", json={"email": "nfkc@example.com", "password": decomposed}).status_code == 200
+
+
+def test_signing_in_again_ends_the_previous_session():
+    c = client()
+    signup(c, "again@example.com")
+    first = c.cookies[COOKIE]
+    assert c.post("/api/auth/login", json={"email": "again@example.com", "password": PASSWORD}).status_code == 200
+    assert c.cookies[COOKIE] != first
+    stale = client()
+    stale.cookies.set(COOKIE, first)
+    assert stale.get("/api/auth/me").status_code == 401
+
+
+def test_account_is_throttled_after_repeated_failures(monkeypatch):
+    from app.auth.service import LoginThrottle
+
+    monkeypatch.setattr("app.auth.service.throttle", LoginThrottle(limit=3, window=60))
+    signup(client(), "target@example.com")
+    # different "IPs" (fresh clients) do not help the attacker
+    codes = [client().post("/api/auth/login", json={"email": "target@example.com", "password": "yanlış-şifre-x"})
+             for _ in range(4)]
+    assert [r.status_code for r in codes] == [401, 401, 401, 429]
+    assert int(codes[-1].headers["retry-after"]) > 0
+    # even the right password waits until the window passes
+    assert client().post("/api/auth/login", json={"email": "target@example.com", "password": PASSWORD}).status_code == 429
 
 
 def test_login_logout_and_session_rotation():
     c = client()
     signup(c, "bob@example.com")
-    first = c.cookies["metis_session"]
+    first = c.cookies[COOKIE]
 
     wrong = client().post("/api/auth/login", json={"email": "bob@example.com", "password": "yanlış-şifre-1"})
     unknown = client().post("/api/auth/login", json={"email": "nobody@example.com", "password": PASSWORD})
@@ -116,12 +160,12 @@ def test_login_logout_and_session_rotation():
 
     other = client()
     r = other.post("/api/auth/login", json={"email": "BOB@example.com", "password": PASSWORD})
-    assert r.status_code == 200 and other.cookies["metis_session"] != first
+    assert r.status_code == 200 and other.cookies[COOKIE] != first
 
     assert c.post("/api/auth/logout").status_code == 204
     assert c.get("/api/auth/me").status_code == 401
     replay = client()
-    replay.cookies.set("metis_session", first)
+    replay.cookies.set(COOKIE, first)
     assert replay.get("/api/auth/me").status_code == 401  # the old token is dead server-side
     assert other.get("/api/auth/me").status_code == 200  # other sessions survive
 
@@ -133,7 +177,7 @@ def test_expired_session_is_refused():
 
     c = client()
     signup(c, "old@example.com")
-    digest = token_digest(c.cookies["metis_session"])
+    digest = token_digest(c.cookies[COOKIE])
 
     async def expire():
         async with SessionLocal() as s:

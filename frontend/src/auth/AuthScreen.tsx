@@ -3,21 +3,33 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, signIn, signUp } from '../api/client'
 import { useAuth } from './session'
 
-// Same rules as the backend (app/auth/security.py); the server checks again.
+// A quick check before sending; the backend (app/auth/security.py) is the authority and says why
+// a password is refused (too common, contains the email, ...).
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 128
-const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+// The HTML spec's `type=email` pattern, plus: a dot in the domain, no leading/trailing/double dots.
+const EMAIL_RE =
+  /^[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+(?:\.[\p{L}\p{N}!#$%&'*+/=?^_`{|}~-]+)*@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]{0,61}[\p{L}\p{N}])?\.)+[\p{L}]{2,63}$/u
+
+/** Length in Unicode code points after NFKC, as the server counts it. */
+const passwordLength = (p: string) => [...p.normalize('NFKC')].length
+
+function emailLooksValid(email: string): boolean {
+  const at = email.lastIndexOf('@')
+  return email.length <= 254 && at > 0 && at <= 64 && EMAIL_RE.test(email)
+}
 
 type Mode = 'signin' | 'signup'
 
-function errorKey(e: unknown, mode: Mode): string {
+function errorText(e: unknown, mode: Mode, t: (key: string) => string): string {
   const status = e instanceof ApiError ? e.status : -1
-  if (status === 401) return 'auth.errors.wrong_credentials'
-  if (status === 409) return 'auth.errors.email_taken'
-  if (status === 422) return mode === 'signup' ? 'auth.errors.invalid_signup' : 'auth.errors.wrong_credentials'
-  if (status === 429) return 'auth.errors.rate_limited'
-  if (status === 0) return 'auth.errors.offline'
-  return 'auth.errors.other'
+  if (status === 401) return t('auth.errors.wrong_credentials')
+  if (status === 409) return t('auth.errors.email_taken')
+  // Sign-up rules: the server's message is Turkish and names the rule that failed.
+  if (status === 422) return mode === 'signup' ? (e as ApiError).message : t('auth.errors.wrong_credentials')
+  if (status === 429) return (e as ApiError).message || t('auth.errors.rate_limited')
+  if (status === 0) return t('auth.errors.offline')
+  return t('auth.errors.other')
 }
 
 export function AuthScreen() {
@@ -27,6 +39,7 @@ export function AuthScreen() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -38,10 +51,12 @@ export function AuthScreen() {
   }
 
   function validate(): string | null {
-    if (!EMAIL_RE.test(email.trim())) return t('auth.errors.bad_email')
+    if (!emailLooksValid(email.trim())) return t('auth.errors.bad_email')
     if (mode === 'signin') return password ? null : t('auth.errors.password_required')
-    if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX)
+    const n = passwordLength(password)
+    if (n < PASSWORD_MIN || n > PASSWORD_MAX)
       return t('auth.errors.password_length', { min: PASSWORD_MIN, max: PASSWORD_MAX })
+    if (!password.trim()) return t('auth.errors.password_blank')
     if (password !== confirm) return t('auth.errors.password_mismatch')
     return null
   }
@@ -58,7 +73,7 @@ export function AuthScreen() {
       const user = mode === 'signin' ? await signIn(body) : await signUp(body)
       useAuth.getState().signedIn(user)
     } catch (err) {
-      setError(t(errorKey(err, mode)))
+      setError(errorText(err, mode, t))
       setBusy(false)
     }
   }
@@ -105,21 +120,31 @@ export function AuthScreen() {
         </label>
         <label>
           {t('auth.password')}
-          <input
-            type="password"
-            name="password"
-            autoComplete={signup ? 'new-password' : 'current-password'}
-            maxLength={PASSWORD_MAX}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <span className="password-field">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              maxLength={PASSWORD_MAX}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="link-button"
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((v) => !v)}
+            >
+              {t(showPassword ? 'auth.hide_password' : 'auth.show_password')}
+            </button>
+          </span>
         </label>
         {signup && (
           <label>
             {t('auth.password_confirm')}
             <input
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               name="password_confirm"
               autoComplete="new-password"
               maxLength={PASSWORD_MAX}

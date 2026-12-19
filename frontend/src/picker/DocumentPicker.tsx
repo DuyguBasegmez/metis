@@ -33,6 +33,7 @@ export function DocumentPicker() {
   const input = useRef<HTMLInputElement>(null)
   const user = useAuth((s) => s.user)
   const [signingOut, setSigningOut] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
 
   useEffect(() => {
     listDocuments()
@@ -70,13 +71,18 @@ export function DocumentPicker() {
               <button
                 className="link-button"
                 disabled={signingOut}
-                onClick={() => {
+                onClick={async () => {
                   setSigningOut(true)
-                  useAuth.getState().signOut()
+                  setSignOutFailed(false)
+                  if (!(await useAuth.getState().signOut())) {
+                    setSigningOut(false)
+                    setSignOutFailed(true)
+                  }
                 }}
               >
                 {t('auth.signout')}
               </button>
+              {signOutFailed && <span className="picker-error small">{t('auth.errors.signout_failed')}</span>}
             </div>
           )}
         </div>

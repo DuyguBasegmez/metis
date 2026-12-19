@@ -146,7 +146,7 @@
     "email": "E-posta",
     "password": "Şifre",
     "password_confirm": "Şifre (tekrar)",
-    "password_hint": "En az {{min}} karakter.",
+    "password_hint": "En az {{min}} karakter. Uzun bir cümle de olur; yaygın şifreler ve e-postanı içeren şifreler kabul edilmez.",
     "signout": "Çıkış yap",
     "retry": "Tekrar dene",
     "expired": "Oturumun sona erdi, lütfen tekrar giriş yap.",
@@ -157,10 +157,13 @@
       "password_mismatch": "Şifreler aynı değil.",
       "wrong_credentials": "E-posta veya şifre hatalı.",
       "email_taken": "Bu e-posta ile bir hesap zaten var. Giriş yapmayı dene.",
-      "invalid_signup": "E-posta ya da şifre kurallara uymuyor.",
       "rate_limited": "Çok fazla deneme yapıldı, biraz sonra tekrar dene.",
       "offline": "Sunucuya ulaşılamıyor.",
-      "other": "Bir şeyler ters gitti, tekrar dene."
-    }
+      "other": "Bir şeyler ters gitti, tekrar dene.",
+      "password_blank": "Şifre sadece boşluktan oluşamaz.",
+      "signout_failed": "Çıkış yapılamadı, bağlantını kontrol edip tekrar dene."
+    },
+    "show_password": "Göster",
+    "hide_password": "Gizle"
   }
 }

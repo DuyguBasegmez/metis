@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -10,7 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.security import (
-    check_password, hash_password, needs_rehash, new_token, normalize_email, token_digest, verify_password,
+    check_password, hash_password, needs_rehash, new_token, normalize_email, normalize_password, token_digest,
+    verify_password,
 )
 from app.auth.tables import SessionRow, UserRow, utcnow
 
@@ -21,6 +24,44 @@ class EmailTaken(Exception):
     pass
 
 
+class TooManyAttempts(Exception):
+    def __init__(self, retry_after: int) -> None:
+        self.retry_after = retry_after
+
+
+class LoginThrottle:
+    """Per-account brake on password guessing (the per-IP limit alone misses attacks from many IPs).
+
+    After `limit` failed logins for one email within `window` seconds, further attempts for that
+    email are refused until the oldest failure ages out. A success clears the count. In memory:
+    uvicorn runs with --workers 1 (SCOPE-v2.md 4.0).
+    """
+
+    def __init__(self, limit: int = 10, window: float = 15 * 60) -> None:
+        self.limit, self.window = limit, window
+        self._fails: dict[str, deque[float]] = defaultdict(deque)
+
+    def _recent(self, key: str) -> deque[float]:
+        q, now = self._fails[key], time.monotonic()
+        while q and q[0] <= now - self.window:
+            q.popleft()
+        return q
+
+    def check(self, key: str) -> None:
+        q = self._recent(key)
+        if len(q) >= self.limit:
+            raise TooManyAttempts(int(q[0] + self.window - time.monotonic()) + 1)
+
+    def failed(self, key: str) -> None:
+        self._recent(key).append(time.monotonic())
+
+    def succeeded(self, key: str) -> None:
+        self._fails.pop(key, None)
+
+
+throttle = LoginThrottle()
+
+
 @dataclass(frozen=True)
 class AuthUser:
     id: str
@@ -29,7 +70,8 @@ class AuthUser:
 
 async def create_user(session: AsyncSession, email: str, password: str) -> AuthUser:
     email = normalize_email(email)
-    check_password(password)
+    password = normalize_password(password)
+    check_password(password, email)
     if await session.scalar(select(UserRow.id).where(UserRow.email == email)) is not None:
         raise EmailTaken
     row = UserRow(email=email, password_hash=await hash_password(password))
@@ -43,13 +85,21 @@ async def create_user(session: AsyncSession, email: str, password: str) -> AuthU
 
 
 async def authenticate(session: AsyncSession, email: str, password: str) -> AuthUser | None:
+    """The user for a correct email + password, else None. Raises TooManyAttempts when throttled."""
     try:
         email = normalize_email(email)
     except ValueError:
         email = ""
+    key = email or "<invalid>"
+    throttle.check(key)
+    password = normalize_password(password)
     row = await session.scalar(select(UserRow).where(UserRow.email == email)) if email else None
-    if not await verify_password(row.password_hash if row else None, password) or row is None:
+    # Always run one verification, so a missing account takes as long as a wrong password.
+    ok = await verify_password(row.password_hash if row else None, password)
+    if not ok or row is None:
+        throttle.failed(key)
         return None
+    throttle.succeeded(key)
     if needs_rehash(row.password_hash):
         row.password_hash = await hash_password(password)
         await session.commit()

@@ -12,9 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.service import AuthUser, user_for_token
+from app.config import settings
 from app.db import SessionLocal, get_session
 
-SESSION_COOKIE = "metis_session"
+# `__Host-` makes the browser refuse the cookie unless it is Secure, Path=/ and has no Domain, so a
+# sibling subdomain cannot set or overwrite it. The prefix needs Secure, hence plain name in http dev.
+SESSION_COOKIE = "__Host-metis_session" if settings.cookie_secure else "metis_session"
 
 
 async def current_user(request: Request, session: AsyncSession = Depends(get_session)) -> AuthUser:

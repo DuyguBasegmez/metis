@@ -10,7 +10,8 @@ type AuthState = {
   expired: boolean
   check: () => Promise<void>
   signedIn: (user: User) => void
-  signOut: () => Promise<void>
+  /** false when the server could not be reached: the session is still alive, stay signed in */
+  signOut: () => Promise<boolean>
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
@@ -34,13 +35,15 @@ export const useAuth = create<AuthState>((set, get) => ({
     set({ status: 'signed_in', user })
   },
   signOut: async () => {
-    disconnectStream()
     try {
       await apiSignOut()
-    } finally {
-      // Back to the start screen with nothing of the old session in memory.
-      window.location.assign(window.location.pathname)
+    } catch {
+      return false
     }
+    disconnectStream()
+    // Back to the start screen with nothing of the old session in memory.
+    window.location.assign(window.location.pathname)
+    return true
   },
 }))
 
