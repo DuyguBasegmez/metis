@@ -23,6 +23,7 @@ from pydantic import ValidationError
 from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
 from app.agent.doc_map import DocumentMaps
+from app.agent.reflection import NoteStore, Reflector, notes_for_context
 from app.agent.learning import Learner, learner_context
 from app.agent.llm import LLM
 from app.agent.prompts import SYSTEM_PROMPT, user_turn_content
@@ -104,6 +105,8 @@ class Tutor:
         budgets: Budgets = Budgets(),
         clock: Callable[[], float] = time.monotonic,
         learner: Learner | None = None,
+        notes: NoteStore | None = None,
+        reflector: Reflector | None = None,
     ) -> None:
         self.llm = llm
         self.tools = {t.name: t for t in tools}
@@ -112,6 +115,8 @@ class Tutor:
         self.history = history
         self.learner = learner  # None in tests that don't need it
         self.maps = DocumentMaps(docs)
+        self.notes = notes  # teaching notes the reflector learned about this student
+        self.reflector = reflector
         self.drawn: dict[str, set[str]] = {}  # doc_id → AI element ids drawn in earlier turns
         self.decisions = decisions
         self.budgets = budgets
@@ -127,7 +132,11 @@ class Tutor:
         await self.history.load(ctx.doc_id)
         pages = await self._visible_pages(ctx.doc_id, req)
         gone = self._gone_marks(ctx.doc_id, req)
-        learner_text = await learner_context(self.learner, ctx.doc_id) if self.learner is not None else None
+        notes = notes_for_context(await self.notes.get(ctx.doc_id)) if self.notes is not None else []
+        if self.learner is not None:
+            learner_text = await learner_context(self.learner, ctx.doc_id, notes)
+        else:
+            learner_text = ("Teaching notes:\n" + "\n".join(f"- {n}" for n in notes)) if notes else None
         doc_map = None
         if not self._map_given(ctx.doc_id):
             try:
@@ -158,8 +167,11 @@ class Tutor:
                 rationale=ctx.goal or ("student message" if ctx.cause == "chat" else ""),
                 tools_called=stats.tools_called,
                 latency_ms=int((self.clock() - started) * 1000),
-                payload={"turn_id": ctx.turn_id, "model": getattr(self.llm, "model", None), **stats.__dict__},
+                payload={"turn_id": ctx.turn_id, "model": getattr(self.llm, "model", None),
+                         "teaching_notes_in_context": [n.split("]")[0].lstrip("[") for n in notes], **stats.__dict__},
             )
+            if self.reflector is not None:
+                self.reflector.schedule(ctx.doc_id)  # after the turn, off its critical path
 
     async def _loop(self, ctx: TurnCtx, stats: TurnStats, started: float) -> None:
         wrap_up = False  # tool budget used up: one last call with tools disabled

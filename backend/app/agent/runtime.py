@@ -27,6 +27,7 @@ from app.tools.learn import MakeQuiz, RecordHypotheses, ResolveHypotheses, Study
 from app.tools.read import GetPageText, SearchDocument
 from app.agent.learning import Learner, default_learner
 from app.agent.quizzes import PgQuizStore, QuizStore
+from app.agent.reflection import PgNoteStore, Reflector, reflect_model
 
 
 def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: HandwritingBlocks | None = None,
@@ -62,9 +63,12 @@ learner = default_learner()
 quizzes = PgQuizStore()
 vision_llm = AnthropicLLM()  # side calls (vision, grading): never the Tutor's history
 
+notes = PgNoteStore()
 if llm_configured():
+    reflector = Reflector(AnthropicLLM(model=reflect_model()), history, notes, decisions)
     tutor = Tutor(AnthropicLLM(), tools=build_tools(docs, checks, blocks, learner=learner, quizzes=quizzes),
-                  docs=docs, history=history, decisions=decisions, learner=learner)
+                  docs=docs, history=history, decisions=decisions, learner=learner, notes=notes,
+                  reflector=reflector)
 elif settings.mock_tutor:
     tutor = MockTutor()
 else:

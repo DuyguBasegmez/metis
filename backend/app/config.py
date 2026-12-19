@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api"
     jev_api_key: str = ""  # unused: Jev runs through OpenRouter's decisions endpoint with OPENROUTER_API_KEY
+    reflect_model: str = ""  # pedagogical memory; empty: Haiku on the configured provider
     jev_model: str = "typesafe/jev-1.16"
     jev_enabled: bool = True  # False: the gate uses rules only (eval comparison, or if Jev misbehaves)
     # Session cookie only over HTTPS. Set COOKIE_SECURE=false only for plain-http local dev outside localhost.

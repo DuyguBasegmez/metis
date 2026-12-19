@@ -15,6 +15,7 @@ from app.learner import tables as _learner_tables  # noqa: F401
 from app.agent import checks as _check_tables  # noqa: F401
 from app.agent import pg_stores as _b_tables  # noqa: F401  # messages, decision_log
 from app.agent import quizzes as _quiz_tables  # noqa: F401  # quizzes, quiz_attempts
+from app.agent import reflection as _notes_table  # noqa: F401  # teaching_notes
 from app.csrf import OriginCheckMiddleware
 from app.ratelimit import RateLimitMiddleware
 
