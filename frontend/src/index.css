@@ -27,3 +27,78 @@ body {
   padding: 16px;
   gap: 12px;
 }
+
+.canvas-overlay {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border: 1px solid #e3e3e8;
+  border-radius: 8px;
+  padding: 12px 16px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  z-index: 10;
+}
+
+.canvas-overlay.error {
+  color: #b3261e;
+}
+
+.side-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-header h2 {
+  margin: 0;
+}
+
+.badge {
+  font-size: 12px;
+  background: #fff3c4;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.muted {
+  color: #666;
+}
+
+.chat-panel {
+  flex: 1;
+}
+
+.debug-panel {
+  border-top: 1px solid #e3e3e8;
+  padding-top: 8px;
+  font-size: 13px;
+}
+
+.debug-panel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 8px;
+  margin: 8px 0;
+}
+
+.debug-panel dt {
+  color: #666;
+}
+
+.debug-panel dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+}
+
+.debug-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.debug-shot {
+  width: 100%;
+  border: 1px solid #e3e3e8;
+}

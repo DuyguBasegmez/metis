@@ -1,0 +1,29 @@
+{
+  "app": {
+    "title": "Metis",
+    "backend_checking": "Sunucu kontrol ediliyor…",
+    "backend_ok": "Sunucuya bağlı",
+    "backend_down": "Sunucuya ulaşılamıyor",
+    "mock_badge": "Deneme modu"
+  },
+  "document": {
+    "loading": "Belge yükleniyor…",
+    "load_error": "Belge yüklenemedi: {{message}}",
+    "none_selected": "Henüz bir belge açılmadı. Deneme için adrese ?mock ekleyin."
+  },
+  "chat": {
+    "placeholder": "Sohbet burada olacak."
+  },
+  "debug": {
+    "title": "Geliştirici paneli",
+    "viewport": "Görünüm",
+    "visible_pages": "Görünen sayfalar",
+    "selected": "Seçili öğeler",
+    "elements_nearby": "Yakındaki öğeler",
+    "capture": "Ekran görüntüsü al",
+    "capturing": "Alınıyor…",
+    "save_now": "Şimdi kaydet",
+    "last_saved": "Son kayıt: {{time}}",
+    "never_saved": "Henüz kaydedilmedi"
+  }
+}

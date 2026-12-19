@@ -1,0 +1,24 @@
+{
+  "id": "mock-doc",
+  "title": "Lineer Cebir — Ders 7 (mock)",
+  "page_count": 2,
+  "created_at": "2026-12-19T00:00:00Z",
+  "pages": [
+    {
+      "n": 1,
+      "width": 595.0,
+      "height": 842.0,
+      "canvas_x": 0.0,
+      "canvas_y": 0.0,
+      "image_url": "/mock/pages/1.png"
+    },
+    {
+      "n": 2,
+      "width": 595.0,
+      "height": 842.0,
+      "canvas_x": 0.0,
+      "canvas_y": 902.0,
+      "image_url": "/mock/pages/2.png"
+    }
+  ]
+}

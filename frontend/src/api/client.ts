@@ -1,8 +1,51 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
-// Types come from ../contracts.ts, generated with `npm run gen:contracts`.
+// In mock mode the same functions read public/mock and localStorage instead.
+import type { Document, Scene } from '../contracts'
+import { IS_MOCK } from '../config'
 
-export async function getHealth(): Promise<{ ok: boolean }> {
-  const res = await fetch('/api/health')
-  if (!res.ok) throw new Error(`health check failed: ${res.status}`)
-  return res.json()
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
+  if (!res.ok) {
+    let message = `${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      message = body?.error?.message ?? message
+    } catch {
+      // not JSON
+    }
+    throw new Error(message)
+  }
+  return res.json() as Promise<T>
+}
+
+export function getHealth(): Promise<{ ok: boolean }> {
+  if (IS_MOCK) return Promise.resolve({ ok: true })
+  return request('/api/health')
+}
+
+export function getDocument(docId: string): Promise<Document> {
+  if (IS_MOCK) return request('/mock/document.json')
+  return request(`/api/documents/${encodeURIComponent(docId)}`)
+}
+
+const mockSceneKey = (docId: string) => `metis:scene:${docId}`
+
+export async function getScene(docId: string): Promise<Scene> {
+  if (IS_MOCK) {
+    const raw = localStorage.getItem(mockSceneKey(docId))
+    return raw ? (JSON.parse(raw) as Scene) : { elements: [] }
+  }
+  return request(`/api/documents/${encodeURIComponent(docId)}/scene`)
+}
+
+export async function putScene(docId: string, scene: Scene): Promise<void> {
+  if (IS_MOCK) {
+    localStorage.setItem(mockSceneKey(docId), JSON.stringify(scene))
+    return
+  }
+  await request(`/api/documents/${encodeURIComponent(docId)}/scene`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(scene),
+  })
 }
