@@ -9,6 +9,7 @@ import { useThreads } from '../ask/threads'
 import { useAuth } from '../auth/session'
 import { EXCALIDRAW_LANG } from '../i18n'
 import { IS_MOCK } from '../config'
+import type { ExportProgress } from '../export/exportPdf'
 import { onCanvasChange } from '../proactive/watchers'
 import { useMetis } from '../store'
 import { useCamera } from './camera'
@@ -56,8 +57,41 @@ function TopRightButtons() {
         {t('decisions.button')}
         {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
       </button>
+      <ExportPdfButton />
       {!IS_MOCK && <SignOutButton />}
     </div>
+  )
+}
+
+/** Downloads the document with everything drawn on it as a PDF. */
+function ExportPdfButton() {
+  const { t } = useTranslation()
+  const doc = useMetis((s) => s.document)
+  const ready = useMetis((s) => s.docStatus === 'ready')
+  const [progress, setProgress] = useState<ExportProgress | null>(null)
+  const [failed, setFailed] = useState(false)
+  return (
+    <button
+      className={`canvas-action${failed ? ' error' : ''}`}
+      disabled={!ready || !doc || progress !== null}
+      title={failed ? t('export.failed') : t('export.button_title')}
+      onClick={async () => {
+        if (!doc) return
+        setFailed(false)
+        setProgress({ done: 0, total: doc.pages.length })
+        try {
+          const { exportPdf } = await import('../export/exportPdf')
+          await exportPdf(doc.title, setProgress)
+        } catch (e) {
+          console.warn('[metis] PDF export failed', e)
+          setFailed(true)
+        } finally {
+          setProgress(null)
+        }
+      }}
+    >
+      {progress ? t('export.progress', progress) : failed ? t('export.failed_short') : t('export.button')}
+    </button>
   )
 }
 
