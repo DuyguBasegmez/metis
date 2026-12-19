@@ -25,7 +25,7 @@ import httpx
 
 from app.agent import geometry as geo
 from app.agent.decision_log import DecisionLog
-from app.agent.handwriting import cluster_lines
+from app.agent.handwriting import cluster_lines, ink_rows
 from app.agent.ids import ai_id, command_id
 from app.agent.learning import Learner, weak_topics
 from app.agent.prompts import wrap_document
@@ -363,7 +363,8 @@ class TriggerGate:
             ev["seconds_without_any_input"] = event.seconds
         if isinstance(event, HandwritingBlockDoneEvent):
             by_id = {e.id: e for e in event.elements_summary}
-            boxes = [by_id[i].bbox for i in event.element_ids if i in by_id and by_id[i].author == "user"]
+            boxes = [r for i in event.element_ids if i in by_id and by_id[i].author == "user"
+                     for r, _ in ink_rows(by_id[i])]
             ev["lines"] = len(cluster_lines(boxes)) if boxes else 0
         since = None if st.last_offer_at is None else self.clock() - st.last_offer_at
         return {
@@ -422,7 +423,8 @@ class TriggerGate:
     async def _ink(self, event: HandwritingBlockDoneEvent) -> tuple[str, list[Word]]:
         """Is this block written work, or marks on the printed text (classify_ink)?"""
         by_id = {e.id: e for e in event.elements_summary}
-        strokes = [by_id[i].bbox for i in event.element_ids if i in by_id and by_id[i].author == "user"]
+        strokes = [r for i in event.element_ids if i in by_id and by_id[i].author == "user"
+                   for r, _ in ink_rows(by_id[i])]
         words: list[Word] = []
         for n in ([event.page] if event.page else event.visible_pages[:3]):
             layout = await self.docs.page_layout(event.doc_id, n)

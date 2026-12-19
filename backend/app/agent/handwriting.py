@@ -12,7 +12,7 @@ import base64
 
 import pymupdf
 
-from app.contracts.models import Rect
+from app.contracts.models import ElementSummary, Rect
 
 MIN_OVERLAP = 0.35  # vertical overlap (share of the shorter box) for two strokes to be one line
 CROP_PAD = 16.0  # canvas units around the handwriting
@@ -31,6 +31,30 @@ def _union(a: Rect, b: Rect) -> Rect:
     x0, y0 = min(a.x, b.x), min(a.y, b.y)
     x1, y1 = max(a.x + a.width, b.x + b.width), max(a.y + a.height, b.y + b.height)
     return Rect(x=x0, y=y0, width=x1 - x0, height=y1 - y0)
+
+
+def ink_rows(e: ElementSummary) -> list[tuple[Rect, str | None]]:
+    """One element as rows of the student's work: a typed text element, one row per line with its text
+    (Excalidraw lays text lines out at equal height); anything else, its bbox and no text."""
+    if e.type != "text" or not e.text:
+        return [(e.bbox, None)]
+    rows = e.text.split("\n")
+    h = e.bbox.height / len(rows)
+    return [(Rect(x=e.bbox.x, y=e.bbox.y + i * h, width=e.bbox.width, height=h), t.strip())
+            for i, t in enumerate(rows) if t.strip()]
+
+
+def typed_lines(lines: list[Rect], rows: list[tuple[Rect, str | None]]) -> list[str] | None:
+    """The text of every line when all of them are typed: no transcription needed. None when any line
+    holds handwriting (or nothing typed), so the vision model reads the lines instead."""
+    out: list[str] = []
+    for line in lines:
+        inside = [(r, t) for r, t in rows if line.y <= r.y + r.height / 2 <= line.y + line.height
+                  and line.x <= r.x + r.width / 2 <= line.x + line.width]
+        if not inside or any(t is None for _, t in inside):
+            return None
+        out.append(" ".join(t for _, t in sorted(inside, key=lambda rt: rt[0].x) if t))
+    return out
 
 
 def cluster_lines(boxes: list[Rect]) -> list[Rect]:
