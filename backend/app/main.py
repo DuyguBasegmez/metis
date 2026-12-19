@@ -2,11 +2,11 @@ from fastapi import FastAPI, Request
 from starlette.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 
-from app.api import health, stream
+from app.api import chat, health, stream
 
 app = FastAPI(title="Metis")
 
-for module in (health, stream):
+for module in (health, stream, chat):
     app.include_router(module.router, prefix="/api")
 
 
