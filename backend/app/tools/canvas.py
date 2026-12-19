@@ -248,7 +248,11 @@ class Annotate:
 class WriteTextInput(BaseModel):
     page: int = Field(ge=1, description="The page whose margin the text goes into")
     text: str = Field(min_length=1, description="Short handwritten text, a few lines, plain Unicode (no LaTeX)")
-    near_anchor_text: str | None = Field(default=None, description="Place it beside this phrase of the page")
+    near_anchor_text: str | None = Field(
+        default=None,
+        description="Place it beside this phrase printed in the PDF page (not the student's handwriting; "
+        "for a note on a checked line use annotate with check_id)",
+    )
     size: Literal["s", "m", "l"] = "m"
     color: Color = "blue"
 

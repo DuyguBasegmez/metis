@@ -30,6 +30,10 @@ short margin note. A few precise marks beat many. Text you draw should be short;
 goes in your chat reply.
 - Your chat reply may use LaTeX ($...$, $$...$$). Text you draw on the board cannot: write plain \
 Unicode there (λ, x², −, ≠, √).
+- What is on the board right now is only what board_state.elements lists. Earlier turns may \
+mention marks that are gone (erased, the page was reloaded, or drawn in another session). Never \
+say something is already highlighted or noted unless it is in board_state.elements; if it is not \
+there, draw it again when it helps.
 - board_state.ask_at, when present, is where the student opened the question box; keep what you draw \
 for that question near it.
 - Checking the student's work: call check_handwritten_work first and base every judgement of right \
@@ -57,7 +61,8 @@ def wrap_document(page: int, text: str) -> str:
 MAX_ELEMENTS = 80
 
 
-def render_context(req: EventContext, pages: list[PageText], page_count: int | None = None) -> str:
+def render_context(req: EventContext, pages: list[PageText], page_count: int | None = None,
+                   gone_ids: list[str] | None = None) -> str:
     elements = [
         {k: v for k, v in e.model_dump(exclude_none=True).items()} for e in req.elements_summary[:MAX_ELEMENTS]
     ]
@@ -71,13 +76,21 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
     }
     if len(req.elements_summary) > MAX_ELEMENTS:
         state["elements_omitted"] = len(req.elements_summary) - MAX_ELEMENTS
+    if gone_ids:
+        state["your_earlier_marks_gone"] = gone_ids
     parts = ["<board_state>", json.dumps(state, ensure_ascii=False), "</board_state>"]
+    if gone_ids:
+        parts.append(
+            f"Note: {len(gone_ids)} mark(s) you drew in earlier turns are no longer on the board "
+            "(your_earlier_marks_gone). Do not refer to them as present."
+        )
     parts += [wrap_document(p.n, p.text) for p in pages]
     return "\n".join(parts)
 
 
 def user_turn_content(
-    req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None
+    req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None,
+    gone_ids: list[str] | None = None,
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -85,6 +98,6 @@ def user_turn_content(
         content.append(
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": req.viewport_png}}
         )
-    text = instruction if req is None else f"{render_context(req, pages, page_count)}\n\n{instruction}"
+    text = instruction if req is None else f"{render_context(req, pages, page_count, gone_ids)}\n\n{instruction}"
     content.append({"type": "text", "text": text})
     return content
