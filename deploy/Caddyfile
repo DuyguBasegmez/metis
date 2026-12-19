@@ -1,7 +1,36 @@
+{
+	# HTTPS for the domain is automatic (Let's Encrypt) and plain HTTP redirects to it.
+	# Emergency fallback if the certificate ever fails: set SITE_ADDRESS=:80 in .env and restart web.
+	servers {
+		# no HTTP/3 for now: one protocol less to reason about
+		protocols h1 h2
+	}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		# Excalidraw needs inline styles, blob: workers and data:/blob: images; fonts may come from its CDN.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: https://esm.sh https://unpkg.com; connect-src 'self' https://esm.sh https://unpkg.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		-Server
+		-X-Powered-By
+	}
+}
+
 {$SITE_ADDRESS::80} {
+	import security_headers
 	encode gzip
 
 	handle /api/* {
+		# uploads are capped at 20 MB by the backend; refuse anything much larger before it reaches it
+		request_body {
+			max_size 25MB
+		}
 		reverse_proxy backend:8000 {
 			# keep SSE (/api/stream) unbuffered
 			flush_interval -1
@@ -13,4 +42,9 @@
 		try_files {path} /index.html
 		file_server
 	}
+}
+
+# Requests by bare IP: send them to the real site over HTTPS.
+http://5.222.49.36 {
+	redir https://group7.gdgoncampusyu.com{uri} permanent
 }

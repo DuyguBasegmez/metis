@@ -70,6 +70,27 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
-## Duygu (C), deploy için bekleyenler
-- [ ] Sunucu bilgileri (IP, kullanıcı, şifre): Duygu dolduracak.
-- [ ] `.env` sunucuda: `POSTGRES_PASSWORD` gerçek bir şifre, `SITE_ADDRESS=:80` (HTTPS'e DNS ve 80/443 portları doğrulandıktan sonra geçilecek).
+## Deploy ve güvenlik (C)
+
+**Canlı:** https://group7.gdgoncampusyu.com · **Teslim 20:00** (organizasyon saati güncelledi).
+
+### Sunucuya erişim (herkes)
+- **SSH sadece anahtarla çalışır, şifreyle giriş kapalı.** Bağlanmak isteyen:
+  1. `ssh-keygen -t ed25519 -C "isim-metis"`
+  2. `cat ~/.ssh/id_ed25519.pub` çıktısındaki **tek satırı** Duygu'ya gönderir (`.pub` olmayan dosya asla paylaşılmaz).
+  3. Duygu ekler: `ssh root@group7.gdgoncampusyu.com "echo 'SATIR' >> ~/.ssh/authorized_keys"`
+- **Okul Wi-Fi'ı SSH'ı ve siteyi engelliyor:** mobil veri / hotspot kullanın.
+- [ ] A'nın anahtarı eklendi
+- [ ] B'nin anahtarı eklendi
+
+### Deploy
+- `./deploy/deploy.sh` → dosyaları kopyalar, yeniden build eder, health check yapar. (SSH anahtarı gerekir.)
+- Loglar: `ssh root@group7.gdgoncampusyu.com "cd /opt/metis && docker compose logs --tail 100 backend"`
+- [ ] **ANTHROPIC_API_KEY sunucudaki `.env`'e eklenecek** (Duygu): `ssh root@group7.gdgoncampusyu.com`, sonra `nano /opt/metis/.env`, sonra `cd /opt/metis && docker compose up -d backend`. Anahtar repoya/chat'e yazılmaz.
+
+### Güvenlik kararları (SCOPE'tan farklı olanlar)
+- [ ] **HTTP yedeği yerine HTTPS zorunlu** (SCOPE §6 HTTP yedeği öneriyordu). Jüride güvenlik uzmanı olduğu için HTTP → HTTPS yönlendirmesi + HSTS var. **Acil durum** (sertifika bozulursa): sunucudaki `.env` içinde `SITE_ADDRESS=:80` yap, `docker compose up -d web`.
+- [ ] **CSP aktif.** A: Excalidraw'da bir şey yüklenmezse tarayıcı konsolunda "Content-Security-Policy" hatası var mı bak, `deploy/Caddyfile` içindeki CSP satırında izin verilen kaynağı birlikte genişletelim. Şu an izinli dış kaynaklar: `esm.sh` ve `unpkg.com` (Excalidraw fontları).
+- [ ] **Backend container'ı salt okunur ve root değil.** Kod sadece `/data` (PDF'ler) ve `/tmp` altına yazabilir. B: başka bir yere dosya yazan kod olursa haber ver.
+- [ ] **Backend container'ında `python -m eval.run` çalışmaz** (salt okunur). Eval'i lokalde çalıştırıp `eval/results/latest.json`'ı commit'leyin; `/api/eval` onu gösterir.
+- [ ] **Jüri öncesi DB temizliği** (SCOPE §8): `ssh root@group7.gdgoncampusyu.com "cd /opt/metis && docker compose down && docker volume rm metis_pgdata metis_appdata && docker compose up -d"`. Bu komut **sertifikaya dokunmaz** (`caddy_data` kalır).

@@ -1,8 +1,8 @@
 # Metis
 
-- **Takım Numarası:** Group X
+- **Takım Numarası:** Group 7
 - **Takım Üyeleri:** ...
-- **Canlı Uygulama URL:** http://groupX.gdgoncampusyu.com
+- **Canlı Uygulama URL:** https://group7.gdgoncampusyu.com
 - **Sunum / Slayt Linki (varsa):** ...
 
 ## Test / Demo Hesabı
@@ -46,6 +46,20 @@ UI (React + Excalidraw) -> FastAPI -> [Trigger gate: Jev] -> [Tutor: Claude tool
    - Backend: `cd backend && uv sync && uv run fastapi dev app/main.py` (port 8000)
    - Frontend: `cd frontend && npm install && npm run dev` (port 5173, `/api` → 8000)
 4. Contract değiştiğinde: `cd frontend && npm run gen:contracts`
+
+## Güvenlik
+
+| Katman | Önlem |
+|---|---|
+| Aktarım | Let's Encrypt ile HTTPS (TLS 1.2+/1.3), HTTP ve çıplak IP → HTTPS yönlendirmesi, HSTS (1 yıl) |
+| Tarayıcı | CSP (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`), `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, COOP; `Server` header gizli |
+| API | Tek origin (CORS yok), IP başına rate limit (`/api/chat`, `/api/events`, upload), istek gövdesi Caddy'de 25 MB ile sınırlı, tutarlı hata şekli, FastAPI docs dışarı açık değil |
+| PDF yükleme | MIME + `%PDF-` magic byte kontrolü, ≤ 20 MB, ≤ 40 sayfa, şifreli PDF reddi; işleme ayrı süreçte 90 sn timeout ve 1 GB bellek sınırıyla; yollar UUID'den türetilir (path traversal yok) |
+| Verifier | SymPy `eval` kullandığı için: karakter beyaz listesi, sadece bilinen fonksiyon adları, boş `__builtins__`; ayrı süreçte 3 sn timeout, 512 MB bellek sınırı, ağ kapalı, boş ortam değişkenleri |
+| Agent | LLM matematiksel doğruluğa karar vermez (kırmızı işaret sadece Verifier `not_equivalent` derse, I1); PDF metni güvenilmeyen veri olarak işaretlenir (I6); tur başına araç/süre/eleman bütçesi (I5) |
+| Container'lar | Backend root olmayan kullanıcı (uid 10001) ve salt okunur dosya sistemiyle çalışır; `cap_drop: ALL`, `no-new-privileges`, bellek ve PID sınırı; Postgres internete kapalı iç ağda ve dışarıya yayınlanmaz; log rotasyonu |
+| Sunucu | SSH sadece anahtarla (şifre kapalı), fail2ban, ufw (yalnız 22/80/443), otomatik güvenlik güncellemeleri |
+| Sırlar | API anahtarları sadece sunucuda, `.env` (izin 600, gitignore'da); Postgres şifresi sunucuda rastgele üretildi; frontend hiçbir model API'sini doğrudan çağırmaz |
 
 ## Bilinen Kısıtlar (varsa)
 

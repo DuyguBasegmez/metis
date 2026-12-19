@@ -73,6 +73,19 @@ class VerifierPool:
         self._idle: asyncio.Queue[_Worker] | None = None
         self._started = 0
         self._lock = asyncio.Lock()
+        self._all: set[_Worker] = set()
+        self._tasks: set[asyncio.Task] = set()
+        self._closed = False
+
+    async def _start_worker(self) -> _Worker:
+        if self._closed:
+            raise RuntimeError("verifier pool is closed")
+        w = await _Worker.start()
+        self._all.add(w)
+        if self._closed:  # shut down while it was starting
+            w.kill()
+            raise RuntimeError("verifier pool is closed")
+        return w
 
     async def _acquire(self) -> _Worker:
         async with self._lock:
@@ -81,14 +94,16 @@ class VerifierPool:
             if self._idle.empty() and self._started < self.size:
                 self._started += 1
                 try:
-                    return await _Worker.start()
+                    return await self._start_worker()
                 except BaseException:
                     self._started -= 1
                     raise
         return await self._idle.get()
 
     def _release(self, w: _Worker) -> None:
-        if w.alive:
+        if not w.alive:
+            self._all.discard(w)
+        if w.alive and not self._closed:
             self._idle.put_nowait(w)
         else:
             self._started -= 1
@@ -99,7 +114,7 @@ class VerifierPool:
                 return
             self._started += 1
         try:
-            self._idle.put_nowait(await _Worker.start())
+            self._idle.put_nowait(await self._start_worker())
         except Exception:
             self._started -= 1
 
@@ -124,7 +139,9 @@ class VerifierPool:
                 pass
         self._release(w)
         if not finished:
-            asyncio.create_task(self._spawn_spare())  # replace the killed worker in the background
+            task = asyncio.create_task(self._spawn_spare())  # replace the killed worker in the background
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
 
         by_i = {t["i"]: t for t in got}
         transitions = [
@@ -135,10 +152,16 @@ class VerifierPool:
         return VerifyResult(transitions=transitions, first_error_idx=first)
 
     async def close(self) -> None:
-        if self._idle is None:
-            return
-        while not self._idle.empty():
-            self._idle.get_nowait().kill()
+        self._closed = True
+        for task in list(self._tasks):
+            task.cancel()
+        for w in list(self._all):
+            w.kill()
+            try:
+                await asyncio.wait_for(w.proc.wait(), 2)
+            except Exception:
+                pass
+        self._all.clear()
 
 
 _pool = VerifierPool()
