@@ -107,6 +107,7 @@ class Tutor:
         self.tool_defs = [tool_schema(t) for t in tools]  # fixed order → cache-stable prefix
         self.docs = docs
         self.history = history
+        self.drawn: dict[str, set[str]] = {}  # doc_id → AI element ids drawn in earlier turns
         self.decisions = decisions
         self.budgets = budgets
         self.clock = clock
@@ -119,18 +120,20 @@ class Tutor:
         req = ctx.request if isinstance(ctx.request, EventContext) else None
 
         pages = await self._visible_pages(ctx.doc_id, req)
+        gone = self._gone_marks(ctx.doc_id, req)
         self.history.append(
             ctx.doc_id,
             {
                 "role": "user",
                 "content": user_turn_content(
-                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id)
+                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone
                 ),
             },
         )
         try:
             await self._loop(ctx, stats, started)
         finally:
+            self.drawn.setdefault(ctx.doc_id, set()).update(ctx.state.get("created_ids", []))
             if stats.cost_usd is None:
                 stats.cost_usd = estimate_cost(getattr(self.llm, "model", None), stats)
             log.info("turn %s %s stats=%s", ctx.turn_id[:8], ctx.cause, stats.__dict__)
@@ -242,6 +245,20 @@ class Tutor:
         return {"type": "tool_result", "tool_use_id": tool_use_id, "content": result.model_text}
 
     # ------------------------------------------------------------------ context
+
+    def _gone_marks(self, doc_id: str, req: EventContext | None) -> list[str]:
+        """AI marks drawn in earlier turns that the board no longer has (the board is the truth).
+
+        History may still say "highlighted p.1" after a reload or in another browser; telling the model
+        explicitly keeps it from claiming a mark that is not there. Reported once, then forgotten.
+        """
+        drawn = self.drawn.get(doc_id)
+        if not drawn or req is None:
+            return []
+        on_board = {e.id for e in req.elements_summary}
+        gone = sorted(drawn - on_board)
+        drawn.difference_update(gone)
+        return gone
 
     async def _visible_pages(self, doc_id: str, req: EventContext | None) -> list[PageText]:
         if req is None:

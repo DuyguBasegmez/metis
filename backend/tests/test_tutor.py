@@ -210,3 +210,60 @@ async def test_unreachable_llm_gives_clear_turkish_error():
     err = [d for n, d in events if n == "error"]
     assert err and "ulaşılamıyor" in err[0]["message"]
     assert decisions.records(DOC)[0].payload["model_calls"] == 0  # the turn is still logged
+
+
+async def test_marks_missing_from_board_are_reported_once():
+    """History says 'highlighted', but after a reload the board is empty: tell the model (board = truth)."""
+    from app.agent.invariants import CommandValidator, ElementBudget, guarded
+    from app.contracts.models import ElementSummary
+    from app.tools.canvas import Highlight
+
+    llm = ScriptedLLM(
+        message(tool_use("highlight", {"anchor_text": "eigenvalue", "page": 1}, "h1")),
+        message(text("Vurguladım.")),
+        message(text("2. tur")),
+        message(text("3. tur")),
+    )
+    hub = StreamHub()
+    docs = StubDocumentSource()
+    history, decisions = ConversationStore(), DecisionLog(hub)
+    tutor = Tutor(llm, [guarded(Highlight(docs), CommandValidator(docs), ElementBudget())], docs, history, decisions)
+    turns = TurnManager(hub, tutor, decisions)
+
+    turns.start(DOC, "chat", request=chat())
+    await turns.drain()
+    drawn = sorted(tutor.drawn[DOC])
+    assert drawn and all(i.startswith("ai-") for i in drawn)
+
+    turns.start(DOC, "chat", request=chat("tanım nerede?"))  # page reloaded: board has no AI marks
+    await turns.drain()
+    second = history.messages(DOC)[-2]["content"][-1]["text"]
+    assert "your_earlier_marks_gone" in second and drawn[0] in second
+
+    still = chat("peki?")
+    still.elements_summary = []
+    turns.start(DOC, "chat", request=still)
+    await turns.drain()
+    assert "your_earlier_marks_gone" not in history.messages(DOC)[-2]["content"][-1]["text"]  # said once
+
+
+async def test_marks_still_on_board_are_not_reported():
+    from app.agent.invariants import CommandValidator, ElementBudget, guarded
+    from app.contracts.models import ElementSummary
+    from app.tools.canvas import Highlight
+
+    llm = ScriptedLLM(message(tool_use("highlight", {"anchor_text": "eigenvalue", "page": 1}, "h1")),
+                      message(text("ok")), message(text("ok")))
+    hub = StreamHub()
+    docs = StubDocumentSource()
+    history, decisions = ConversationStore(), DecisionLog(hub)
+    tutor = Tutor(llm, [guarded(Highlight(docs), CommandValidator(docs), ElementBudget())], docs, history, decisions)
+    turns = TurnManager(hub, tutor, decisions)
+    turns.start(DOC, "chat", request=chat())
+    await turns.drain()
+    req = chat("devam")
+    req.elements_summary = [ElementSummary(id=i, type="rectangle", author="ai", bbox=Rect(x=0, y=0, width=10, height=10))
+                            for i in tutor.drawn[DOC]]
+    turns.start(DOC, "chat", request=req)
+    await turns.drain()
+    assert "your_earlier_marks_gone" not in history.messages(DOC)[-2]["content"][-1]["text"]
