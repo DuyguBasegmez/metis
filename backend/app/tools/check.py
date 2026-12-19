@@ -205,6 +205,12 @@ class CheckHandwrittenWork:
         n_err = sum(1 for s in rec.line_status.values() if s == "not_equivalent")
         label = f"{len(lines)} satır kontrol edildi" + (f", {n_err} hata" if n_err else ", hata yok")
         evidence = await self._evidence(args, ctx, rec)
+        if set(rec.line_status.values()) <= {"unparsed"}:
+            evidence += (
+                "\nNo line could be read as math, so this is probably not a written solution (a question mark, "
+                "an underline, a doodle). Do not annotate it as unverified. If the marks sit on printed text, "
+                "the student is asking about that passage: explain it. Otherwise ask what they meant."
+            )
         return ToolResult(model_text=f"Source: {src.how}.\n" + _report(rec, result, kind) + evidence, label=label,
                           evidence_ref=rec.check_id)
 

@@ -27,6 +27,7 @@ from app.agent.decision_log import DecisionLog
 from app.agent.handwriting import cluster_lines
 from app.agent.ids import ai_id, command_id
 from app.agent.learning import Learner, weak_topics
+from app.agent.prompts import wrap_document
 from app.agent.turns import TurnManager
 from app.config import settings
 from app.contracts.models import (
@@ -38,15 +39,17 @@ from app.contracts.models import (
     OfferDismissedEvent,
     PageDwellEvent,
     Point,
+    Rect,
     UICommand,
     UIEvent,
 )
-from app.tools.doc_source import DocumentSource
+from app.tools.doc_source import DocumentSource, Word
 
 log = logging.getLogger(__name__)
 
 INTERVENTIONS = ["stay_silent", "offer_help_softly", "step_in_now"]
-HELP_KINDS = ["check_handwritten_work", "explain_current_passage", "ask_quick_check_question", "review_weak_topic"]
+HELP_KINDS = ["check_handwritten_work", "explain_current_passage", "ask_quick_check_question", "review_weak_topic",
+              "explain_marked_passage"]
 JEV_TIMEOUT_S = 1.5
 JEV_MIN_CONFIDENCE = 0.6
 STEP_IN_EVENTS = {"handwriting_block_done", "quiz_answered"}
@@ -59,6 +62,7 @@ OFFER_TEXT = {
     "explain_current_passage": "Takıldın mı? Bu kısmı birlikte açalım mı?",
     "ask_quick_check_question": "Kısa bir soruyla pekiştirelim mi?",
     "review_weak_topic": "Zorlandığın konuya birlikte bakalım mı?",
+    "explain_marked_passage": "İşaretlediğin kısmı açıklayayım mı?",
 }
 
 # There is no ask box in these turns (cause "proactive" / "offer"): what the student should see goes
@@ -83,7 +87,82 @@ GOALS = {
         "Briefly review the student's weak topic ({topics}): point at it on the board and write one question "
         "with write_text."
     ),
+    # explain_marked_passage: built by marked_goal(), because it carries the marked text
 }
+
+
+# ---------------------------------------------------------------- ink on the printed page
+#
+# A handwriting block is not always written work. Ink on top of the printed text (an underline, a
+# circle) marks the document; with a small mark beside it (a "?") it is a question about that
+# passage. Only ink in empty space is a solution to check. Decided from geometry, without a model:
+# the stroke boxes against the page's word boxes, both in canvas coordinates.
+
+INK_PAD = 6.0  # an underline sits a few units below the words it marks
+FLAT_MAX_HEIGHT = 12.0  # a stroke this low (and wide) is an underline or a strike-through, not a circle
+MAX_QUESTION_STROKES = 3  # "?" is a curve and a dot; more ink off the print is written work
+MAX_PASSAGE_WORDS = 80
+
+
+def _touches(r: Rect, w: Word, pad: float) -> bool:
+    return r.x - pad < w.x1 and w.x0 < r.x + r.width + pad and r.y - pad < w.y1 and w.y0 < r.y + r.height + pad
+
+
+def _marked_by(r: Rect, words: list[Word]) -> set[Word]:
+    """The words one stroke marks.
+
+    Flat stroke (underline, strike-through): the one line it runs through or sits just under, only the
+    words it spans. Anything else (circle, box, bracket): the words whose centre it encloses.
+    """
+    if r.height <= FLAT_MAX_HEIGHT and r.width > r.height:
+        cy = r.y + r.height / 2
+        spanned = [w for w in words if w.x0 < r.x + r.width and r.x < w.x1]
+
+        def distance(w: Word) -> float:  # an underline is near the line's bottom, a strike-through near its middle
+            return min(abs(cy - w.y1), 1.5 * abs(cy - (w.y0 + w.y1) / 2))
+
+        near = [w for w in spanned if distance(w) <= 2 * INK_PAD]
+        if not near:
+            return set()
+        best = min(near, key=distance)
+        return {w for w in near if (w.block, w.line) == (best.block, best.line)}
+    return {w for w in words
+            if r.x <= (w.x0 + w.x1) / 2 <= r.x + r.width and r.y <= (w.y0 + w.y1) / 2 <= r.y + r.height}
+
+
+def classify_ink(strokes: list[Rect], words: list[Word]) -> tuple[str, list[Word]]:
+    """("solution" | "marking" | "question", the printed words the ink marks, in reading order)."""
+    on = [r for r in strokes if any(_touches(r, w, INK_PAD) for w in words)]
+    off = len(strokes) - len(on)
+    if not on or off > MAX_QUESTION_STROKES:
+        return "solution", []
+    hit: set[Word] = set()
+    for r in on:
+        hit |= _marked_by(r, words)
+    return ("marking" if off == 0 else "question"), [w for w in words if w in hit]
+
+
+def passage_text(words: list[Word]) -> str:
+    lines: list[list[str]] = []
+    key = None
+    for w in words[:MAX_PASSAGE_WORDS]:
+        if (w.block, w.line) != key:
+            lines.append([])
+            key = (w.block, w.line)
+        lines[-1].append(w.text)
+    return "\n".join(" ".join(line) for line in lines)
+
+
+def marked_goal(page: int | None, ink: str, words: list[Word]) -> str:
+    how = "underlined or circled it and drew a question mark" if ink == "question" else "underlined or circled it"
+    return (
+        f"The student marked printed text on page {page} ({how}): they are asking about this passage.\n"
+        f"{wrap_document(page or 0, passage_text(words))}\n"
+        "Highlight the marked lines and explain them on the board with write_text, beside the student's marks. "
+        "If it is a worked example or a derivation, go through it step by step and say why each step follows. "
+        "If it is an exercise the student has not solved yet, give the first hint instead of the answer. "
+        "The marks are a question, not the student's written work: do not call check_handwritten_work."
+    )
 
 
 @dataclass
@@ -100,14 +179,20 @@ def precheck(state: dict) -> GateDecision | None:
     """Cheap rules that always win, before any model: dismissals and the I4 cooldown."""
     since = state.get("seconds_since_last_offer")
     cooldown = OFFER_COOLDOWN_S * 2 ** state.get("offers_dismissed_on_page", 0)
+    ink = state["event"].get("ink")
     if state["event"]["type"] == "offer_dismissed":
         return GateDecision("stay_silent", None, "The student dismissed an offer.")
+    if ink == "question":  # the student asked, so I4 (a limit on unsolicited help) does not apply
+        return GateDecision("step_in_now", "explain_marked_passage",
+                            "Marked printed text and drew a question mark beside it: a question about the passage.")
     if since is not None and since < cooldown:
         return GateDecision("stay_silent", None, f"I4 cooldown: last offer {since:.0f} s ago (< {cooldown:.0f} s).")
     if state["event"]["type"] == "page_dwell":
         dwell = state.get("time_on_page_s") or state["event"].get("seconds", 0)
         if dwell < state.get("min_dwell_s", settings.proactive_dwell_s):  # earliest moment to interrupt a reader
             return GateDecision("stay_silent", None, f"{dwell:.0f} s on the page is normal reading.")
+    if ink == "marking":  # reading with a pen: offer to explain, never check it as a solution
+        return GateDecision("offer_help_softly", "explain_marked_passage", "Marked printed text while reading.")
     if state["event"]["type"] == "handwriting_block_done":
         lines = state["event"].get("lines", 0)
         if lines < MIN_HANDWRITING_LINES:  # check-my-work verifies steps between lines: nothing to check yet
@@ -303,6 +388,10 @@ class TriggerGate:
         if self.learner is not None:
             state["weak_topics"] = await weak_topics(self.learner, event.doc_id)
         state["last_quiz"] = self._doc(event.doc_id).last_quiz
+        marked: list[Word] = []
+        if isinstance(event, HandwritingBlockDoneEvent):
+            ink, marked = await self._ink(event)
+            state["event"].update(ink=ink, marked_words=len(marked))
         decision = await self.decide(state)
         latency_ms = int((time.perf_counter() - started) * 1000)
         self.decisions.record(
@@ -313,7 +402,10 @@ class TriggerGate:
         if decision.intervention == "stay_silent" or decision.help_kind is None:
             return
         page = state["event"]["page"]
-        goal = GOALS[decision.help_kind].format(page=page, topics=", ".join(state["weak_topics"]) or "-")
+        if decision.help_kind == "explain_marked_passage":
+            goal = marked_goal(page, state["event"]["ink"], marked)
+        else:
+            goal = GOALS[decision.help_kind].format(page=page, topics=", ".join(state["weak_topics"]) or "-")
         self._doc(event.doc_id).last_offer_at = self.clock()
         if decision.intervention == "step_in_now":
             anchor = None
@@ -323,6 +415,17 @@ class TriggerGate:
                                            anchor=anchor)
         else:
             await self._offer(event, decision.help_kind, page, goal)
+
+    async def _ink(self, event: HandwritingBlockDoneEvent) -> tuple[str, list[Word]]:
+        """Is this block written work, or marks on the printed text (classify_ink)?"""
+        by_id = {e.id: e for e in event.elements_summary}
+        strokes = [by_id[i].bbox for i in event.element_ids if i in by_id and by_id[i].author == "user"]
+        words: list[Word] = []
+        for n in ([event.page] if event.page else event.visible_pages[:3]):
+            layout = await self.docs.page_layout(event.doc_id, n)
+            if layout is not None:
+                words += layout.words
+        return classify_ink(strokes, words) if strokes and words else ("solution", [])
 
     async def _offer(self, event: EventContext, help_kind: str, page: int | None, goal: str) -> None:
         at = await self._offer_at(event, page)

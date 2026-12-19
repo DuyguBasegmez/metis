@@ -1,12 +1,13 @@
+import asyncio
 import json
 
 from app.agent.decision_log import DecisionLog
 from app.agent.hub import StreamHub
-from app.agent.trigger import TriggerGate, decide_by_rules
+from app.agent.trigger import OFFER_TEXT, TriggerGate, classify_ink, decide_by_rules
 from app.agent.turns import TurnManager
 from app.contracts.models import (ElementSummary, HandwritingBlockDoneEvent, OfferAcceptedEvent, OfferDismissedEvent,
                                   PageDwellEvent, Rect)
-from app.tools.doc_source import StubDocumentSource
+from app.tools.doc_source import StubDocumentSource, stub_layouts
 
 DOC = "d1"
 VIEW = Rect(x=0, y=0, width=1000, height=800)
@@ -183,3 +184,81 @@ async def test_jev_cannot_skip_i4_or_step_in_on_dwell():
     assert d.intervention == "stay_silent" and "I4" in d.rationale  # precheck runs before Jev
     d = await jev("step_in_now", 0.95)(st(DWELL_300))
     assert d.intervention == "offer_help_softly"  # step_in only after handwriting or a quiz answer
+
+
+# ---------------------------------------------------------------- ink on the printed page
+
+
+def _line_words(page=1, block=1, line=0):
+    layout = stub_layouts()[page - 1]
+    return [w for w in layout.words if (w.block, w.line) == (block, line)], layout.words
+
+
+def _ink_event(strokes, page=1):
+    els = [ElementSummary(id=f"s{k}", type="freedraw", author="user", bbox=r) for k, r in enumerate(strokes)]
+    x0 = min(r.x for r in strokes)
+    y0 = min(r.y for r in strokes)
+    x1 = max(r.x + r.width for r in strokes)
+    y1 = max(r.y + r.height for r in strokes)
+    return HandwritingBlockDoneEvent(type="handwriting_block_done", doc_id=DOC, visible_pages=[page], viewport=VIEW,
+                                     viewport_png="iVBORw0KGgo=", elements_summary=els, element_ids=[e.id for e in els],
+                                     bbox=Rect(x=x0, y=y0, width=x1 - x0, height=y1 - y0), page=page)
+
+
+def _underline(words):
+    """A pen line just under the words, as a student draws it."""
+    return Rect(x=words[0].x0, y=words[0].y1 + 2, width=words[-1].x1 - words[0].x0, height=4)
+
+
+def _question_mark(words):
+    """A "?" in the empty space right of the line: curve + dot."""
+    x = max(w.x1 for w in words) + 30
+    return [Rect(x=x, y=words[0].y0, width=20, height=40), Rect(x=x + 6, y=words[0].y0 + 50, width=6, height=6)]
+
+
+def test_classify_ink():
+    line, words = _line_words()
+    marked_text = " ".join(w.text for w in line)
+    kind, marked = classify_ink([_underline(line), *_question_mark(line)], words)
+    assert kind == "question" and " ".join(w.text for w in marked) == marked_text
+    two_lines = [_underline(line), _underline(_line_words(line=1)[0]), _underline(_line_words(line=2)[0])]
+    assert classify_ink(two_lines, words)[0] == "marking"
+    off_page = [Rect(x=650, y=300 + 50 * k, width=80, height=30) for k in range(4)]
+    assert classify_ink(off_page, words) == ("solution", [])
+    # an underline plus a whole solution written in the margin is written work, not a question
+    assert classify_ink([_underline(line), *off_page, *_question_mark(line)], words)[0] == "solution"
+
+
+async def test_question_mark_on_print_explains_the_passage_not_checks_it():
+    hub, clock, tutor, decisions, turns, gate = setup()
+    gate._doc(DOC).last_offer_at = clock()  # inside the I4 cooldown: a question is still answered
+    line, _ = _line_words()
+    await gate.handle(_ink_event([_underline(line), *_question_mark(line)]))
+    await asyncio.sleep(0)
+    entry = decisions.records(DOC)[-1]
+    assert (entry.entry.chosen, entry.payload["help_kind"]) == ("step_in_now", "explain_marked_passage")
+    assert entry.payload["state"]["event"]["ink"] == "question"
+    assert len(tutor.turns) == 1
+    cause, goal, _ = tutor.turns[0]
+    assert cause == "proactive"
+    assert " ".join(w.text for w in line) in goal and '<document page="1">' in goal
+    assert "do not call check_handwritten_work" in goal
+
+
+async def test_underlining_while_reading_only_offers():
+    hub, clock, tutor, decisions, turns, gate = setup()
+    lines = [_line_words(line=k)[0] for k in range(3)]
+    async with hub.subscribe(DOC) as q:
+        await gate.handle(_ink_event([_underline(w) for w in lines]))
+        cmds = ui_cmds(q)
+    assert tutor.turns == []
+    assert [c["cmd"] for c in cmds] == ["offer"] and cmds[0]["text"] == OFFER_TEXT["explain_marked_passage"]
+    assert decisions.records(DOC)[-1].payload["state"]["event"]["marked_words"] == sum(len(w) for w in lines)
+
+
+async def test_solution_in_empty_space_is_still_checked():
+    hub, clock, tutor, decisions, turns, gate = setup()
+    await gate.handle(block(3))
+    await asyncio.sleep(0)
+    assert decisions.records(DOC)[-1].payload["state"]["event"]["ink"] == "solution"
+    assert decisions.records(DOC)[-1].payload["help_kind"] == "check_handwritten_work"
