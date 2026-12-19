@@ -15,6 +15,7 @@
     "@excalidraw/mermaid-to-excalidraw": "^3.6.0",
     "i18next": "^27.2.15",
     "katex": "^0.19.1",
+    "pdf-lib": "^1.17.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",

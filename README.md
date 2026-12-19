@@ -5,16 +5,11 @@
 - **Takım Numarası:** Group 7
 - **Takım Üyeleri:** İlker Uluseri (frontend, tuval), Sude Toral (agent, backend), Duygu Başeğmez (veri, altyapı, doğrulayıcı, eval, deploy)
 - **Canlı Uygulama URL:** https://group7.gdgoncampusyu.com
-- **Sunum / Slayt Linki (varsa):** ...
+- **Sunum / Slayt Linki (varsa):** [`Metis-Sunum.pptx`](Metis-Sunum.pptx) (repoda)
 
 ## Test / Demo Hesabı
 
-Uygulamada giriş ekranı var. Jüri için hazır hesap:
-
-- **E-posta:** TODO
-- **Şifre:** TODO
-
-Hesapta örnek bir ders notu (Özdeğerler ve Denklemler, 4 sayfa) yüklü. Kendi PDF'inizi de yükleyebilirsiniz (≤ 50 sayfa).
+Hazır hesap gerekmiyor: giriş ekranında **Kayıt ol** sekmesinden e-posta ve en az 8 karakterlik bir şifreyle hesap açılır. Hesap açmadan arayüzü denemek için `?mock` adresi (örnek bir tur oynatır, gerçek model çağırmaz).
 
 ## Problem ve Çözüm
 
@@ -26,7 +21,7 @@ Hesapta örnek bir ders notu (Özdeğerler ve Denklemler, 4 sayfa) yüklü. Kend
 
 Metis tek bir prompt'tan metin döndürmez. **İki hızlı bir sistemdir:** her olayda ~130 ms içinde "şimdi müdahale etmeli miyim?" kararını veren kalibre bir karar modeli (**System 1**) ve gerektiğinde araç çağırarak öğreten bir ajan (**System 2**). İkisinin arasında, model ne isterse istesin ihlal edilemeyen bir **değişmez katmanı** durur; matematiksel doğruluğa ise LLM değil **sembolik doğrulayıcı** karar verir.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tur sonrası yansıtma Claude Haiku 5.5. Tetikleyici kapıda Jev (`typesafe/jev-1.16`, kalibre karar modeli). Matematik doğrulaması LLM değil, SymPy.
+- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tur sonrası yansıtma Claude Haiku 5.5. Tetikleyici kapıda Jev (`typesafe/jev-1.16`, kalibre karar modeli). Model `MODEL` ayarıyla seçilir. Matematik doğrulaması LLM değil, SymPy.
 - **Agent Araçları (Tools, 13):**
   - *Belge:* `get_page_text`, `search_document`
   - *Tuval:* `highlight`, `annotate` (daire/kutu/alt çizgi + not + ok; hedef: metin, öğrencinin çizimi, kontrol edilmiş satır ya da **PDF'teki şekil ve bölgesi**), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
@@ -158,6 +153,11 @@ Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun,
 | Hint quality | – | skipped: hook generate_hint missing (B) |
 <!-- EVAL:END -->
 
+Tablo dışı ölçümler (bağlantılar eklendikten sonra, Claude Haiku 5.5 ile):
+
+- **Tetikleyici kapı** (20 senaryo): Jev + kurallar etiketlerle **%95** uyumlu; karar süresi p50 **131 ms** (aynı kararı Tutor'a sormak 1553 ms).
+- **El yazısı kontrolü** (27 sentetik çözüm görseli): ilk hatanın yeri **%100** doğru, yanlış kırmızı işaret **%0**.
+
 
 ## Arayüz
 
@@ -178,7 +178,7 @@ Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun,
 
 ## Kurulum ve Çalıştırma (Lokal)
 
-1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY`; Jev için `JEV_API_KEY`).
+1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY`). Jev ayrı bir anahtar istemez, `OPENROUTER_API_KEY` ile çalışır; `JEV_ENABLED=0` yalnızca kuralları kullanır.
 2. Tümü Docker ile:
    - `docker compose up --build` → http://localhost
 3. Ya da geliştirme modunda (Postgres ayrıca çalışıyor olmalı):
@@ -206,9 +206,12 @@ Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun,
 
 ## Bilinen Kısıtlar (varsa)
 
-- **Şekiller:** Metis PDF'teki resim ve grafikleri bulup tamamını ya da dokuzda birini işaretleyebilir, yanına not yazar; şeklin içinde tam bir noktayı gösteremez ve devre gibi şemaları kendisi çizemez. Taranmış sayfalarda şekiller bulunamayabilir.
+- **Şekiller:** Metis PDF'teki resim ve grafikleri bulup gösterebilir, ama işaret kaba: şeklin tamamı ya da dokuzda biri (3×3 ızgara); asıl noktayı yanına yazdığı notla söyler. Devre şeması gibi yeni şemaları kendisi çizemez; taranmış sayfalarda şekiller bulunamayabilir.
 - **Test kartları** tarayıcıda (localStorage) saklanır: başka bir cihazdan açınca görünmez. Öğrenci modeli ve sohbet geçmişi ise sunucuda.
-- **Eval:** Doğrulayıcı ölçümleri tam; check-my-work, tetikleyici ve ipucu kalitesi setleri hazır ama son çalıştırmada model bağlantıları (hooks) eksik olduğu için atlandı.
+- **Eval:** Yukarıdaki tablo, model bağlantıları (hooks) eklenmeden önceki bir çalıştırmadan; bu yüzden check-my-work, tetikleyici ve ipucu satırları "atlandı" görünüyor. Bağlantılar artık var; bu setlerin ayrı ölçümleri tablonun altında. İpucu kalitesi seti hakem olarak doğrudan Anthropic API anahtarı ister.
 - **Tuvaldeki matematik** düz metin olarak yazılır (√, ², ≠ gibi semboller destekli); kesir ve matris gibi LaTeX yapıları yalnızca sorma kutusunda görüntülenir.
 - **Matematik kontrolü** cebirsel adımlar içindir; türev/integral gösterimi okunur ama "doğrulanamadı" (turuncu) olarak işaretlenir, asla kırmızı değil.
 - En iyi deneyim masaüstü ya da kalemli tablette; arayüz şimdilik yalnızca Türkçe.
+- PDF en fazla 20 MB ve 50 sayfa.
+- Sesli soru tarayıcının konuşma tanımasını kullanır (Chrome/Edge'de Türkçe en iyi sonuç).
+- Model çıktısı deterministik değildir; invariant'lar davranışı sınırlar ama her turda aynı çizimi garanti etmez.
