@@ -102,7 +102,8 @@ export function Canvas() {
         onPointerUpdate={({ pointer }) => useCamera.getState().setPointer({ x: pointer.x, y: pointer.y })}
         renderTopRightUI={() => <TopRightButtons />}
         langCode={EXCALIDRAW_LANG[i18n.language] ?? 'en'}
-        initialData={{ appState: { viewBackgroundColor: '#f4f3ef' } }}
+        // pen stroke = 4.25 × strokeWidth; Excalidraw's thinnest button (1) is still a thick pen
+        initialData={{ appState: { viewBackgroundColor: '#f4f3ef', currentItemStrokeWidth: 0.5 } }}
       />
     </div>
   )

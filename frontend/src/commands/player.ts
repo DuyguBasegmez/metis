@@ -5,6 +5,7 @@ import { getExcalidrawApi } from '../canvas/excalidrawApi'
 import { panToRect } from '../canvas/navigation'
 import { onUICommand } from '../stream/dispatcher'
 import { buildAnnotate, buildDiagram, buildHighlight, buildWriteText, type Drawable } from './build'
+import { NOTE_FONT_SIZE } from './style'
 
 // Plays backend UI commands on the canvas, strictly in order (SCOPE-v2.md 4.5).
 // AI elements are written with CaptureUpdateAction.NEVER: they are not part of the
@@ -97,8 +98,39 @@ export function onSideCommand(fn: SideListener): () => void {
   return () => sideListeners.delete(fn)
 }
 
+/**
+ * Excalidraw measures a text element when it is built. Measured before the handwriting font has
+ * loaded, the box is ~15% too narrow (fallback font) and the end of each line is cut off when the
+ * real font draws. So load the glyphs a command needs first (bounded, never blocks drawing).
+ */
+async function handFontReady(text: string) {
+  try {
+    await Promise.race([
+      document.fonts.load(`${NOTE_FONT_SIZE}px Excalifont`, `${text} ğüşıöçĞÜŞİÖÇ→`),
+      sleep(2000),
+    ])
+  } catch {
+    // drawing goes on with whatever font is there
+  }
+}
+
+function textOf(command: UICommand): string | null {
+  switch (command.cmd) {
+    case 'write_text':
+      return command.text
+    case 'annotate':
+      return command.note?.text ?? (command.severity === 'unverified' ? 'doğrulanmadı?' : null)
+    case 'draw_diagram':
+      return 'Aa'
+    default:
+      return null
+  }
+}
+
 export async function execute(command: UICommand, turn_id: string): Promise<void> {
   const animate = command.animate !== false
+  const text = textOf(command)
+  if (text) await handFontReady(text)
   switch (command.cmd) {
     case 'highlight':
       return draw(buildHighlight(command), animate)
