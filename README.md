@@ -215,3 +215,14 @@ Tablo dışı ölçümler (bağlantılar eklendikten sonra, Claude Haiku 5.5 ile
 - PDF en fazla 20 MB ve 50 sayfa.
 - Sesli soru tarayıcının konuşma tanımasını kullanır (Chrome/Edge'de Türkçe en iyi sonuç).
 - Model çıktısı deterministik değildir; invariant'lar davranışı sınırlar ama her turda aynı çizimi garanti etmez.
+
+## Gelecek Çalışmalar
+
+Metis bir hackathon MVP'si: yukarıdaki kısıtların çoğu bilinçli kapsam kararları ve sıradaki adımlar belli:
+
+- **Daha büyük ve gerçek veriyle eval:** gerçek öğrenci el yazısı, daha fazla tetikleyici senaryosu ve öğrenci başına öğretimin uzun dönemli etkisi.
+- **Şekillerle daha ince etkileşim:** şeklin içinde nokta atışı işaretleme, taranmış sayfalar için OCR ve Metis'in kendi şemalarını çizmesi.
+- **Daha kapsamlı matematik kontrolü:** türev, integral ve limit adımlarının da sembolik doğrulanması.
+- **Aralıklı tekrar:** öğrenci modeline dayanarak doğru zamanda tekrar soruları.
+- **Hız:** ilk cevabın daha erken akması ve sık kullanılan araç adımlarının birleştirilmesi.
+- **Her yerde aynı deneyim:** test kartlarının sunucuda tutulması, mobil arayüz ve başka diller.
