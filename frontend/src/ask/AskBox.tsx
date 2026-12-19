@@ -27,13 +27,10 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
     lang: EXCALIDRAW_LANG[i18n.language] ?? 'tr-TR',
     onText: (spoken) => setDraft(joinTyped(spoken)),
     onDone: (spoken) => {
-      const text = joinTyped(spoken)
-      if (isThreadBusy(thread.id)) {
-        setDraft(text) // an answer is still streaming: keep it for the user to send
-        return
-      }
       setDraft('')
-      void sendQuestion(thread.id, text)
+      // the mic is off while an answer streams, so busy here means this question already went
+      if (isThreadBusy(thread.id)) return
+      void sendQuestion(thread.id, joinTyped(spoken))
     },
   })
 

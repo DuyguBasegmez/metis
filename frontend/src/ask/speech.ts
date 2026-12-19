@@ -132,6 +132,8 @@ export function useSpeechInput({ lang, onText, onDone }: Options) {
       setError(err)
     }
     rec.onend = () => {
+      // handle each recording's end once, even if the browser reports it twice
+      if (recRef.current !== rec) return
       clearTimers()
       recRef.current = null
       setListening(false)
