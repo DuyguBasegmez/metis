@@ -217,6 +217,15 @@ def test_quiz_endpoint_grades_records_evidence_and_wakes_gate(monkeypatch):
     assert last.trigger == "quiz_answered" and last.chosen == "step_in_now"
     assert client.post("/api/quizzes/nope/answers", json={"answers": []}).status_code == 404
 
+    # with the card's position, the follow-up turn may write in the column beside it
+    started = {}
+    monkeypatch.setattr(api.gate.turns, "start", lambda doc, cause, **kw: started.update(kw) or "t")
+    asyncio.run(store.add(QuizRecord("quiz-2", "qdoc", [q], {"q1": KeyEntry("2x", "Türev kuralları")})))
+    card = {"x": 1000, "y": 200, "width": 380, "height": 500}
+    client.post("/api/quizzes/quiz-2/answers", json={"answers": [{"question_id": "q1", "answer": "x"}], "card": card})
+    assert started["free_area"].x == 1000 + 380 + 24 and started["anchor"].y == 200
+    assert "beside the quiz card" in started["goal"]
+
 
 # ---------------------------------------------------------------- diagnosis and study
 
@@ -334,5 +343,8 @@ def test_quiz_turns_reply_in_the_panel_not_only_on_the_board():
 
     quiz = TurnCtx(turn_id="t", doc_id=DOC, cause="quiz", goal="give feedback", request=None, hub=StreamHub())
     offer = TurnCtx(turn_id="t", doc_id=DOC, cause="offer", goal="explain", request=None, hub=StreamHub())
-    assert "side panel" in Tutor._instruction(quiz) and "no chat box" not in Tutor._instruction(quiz)
+    assert "with the quiz card" in Tutor._instruction(quiz) and "no chat box" not in Tutor._instruction(quiz)
     assert "no chat box" in Tutor._instruction(offer)
+    # the card is on the canvas: the hints go beside it, the reply on the card stays one sentence
+    quiz.free_area = Rect(x=900, y=100, width=400, height=600)
+    assert "beside the card" in Tutor._instruction(quiz) and "one short sentence" in Tutor._instruction(quiz)

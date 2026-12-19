@@ -1,4 +1,4 @@
-import { type PointerEvent } from 'react'
+import { useRef, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, submitQuizAnswers } from '../api/client'
 import { RichText } from '../ask/RichText'
@@ -10,6 +10,7 @@ export function QuizCard({ card, left, top, scale }: { card: PlacedQuiz; left: n
   const { t } = useTranslation()
   const { quiz, answers, status, results, followUp } = card
   const { update, move, remove } = useQuizzes.getState()
+  const cardRef = useRef<HTMLDivElement>(null)
   const locked = status === 'sending' || status === 'graded'
   const resultOf = (qid: string) => results?.find((r) => r.question_id === qid)
   const answered = quiz.questions.filter((q) => (answers[q.question_id] ?? '').trim()).length
@@ -23,8 +24,12 @@ export function QuizCard({ card, left, top, scale }: { card: PlacedQuiz; left: n
     update(card.id, (c) => ({ ...c, status: 'sending', error: undefined }))
     expectFollowUp(card.id)
     try {
+      // the card's box in scene units (it is scaled by the zoom, so its CSS size is its scene size):
+      // Metis writes its notes on wrong answers beside it
+      const el = cardRef.current
       const res = await submitQuizAnswers(quiz.quiz_id, {
         answers: quiz.questions.map((q) => ({ question_id: q.question_id, answer: answers[q.question_id].trim() })),
+        ...(el ? { card: { x: card.anchor.x, y: card.anchor.y, width: el.offsetWidth, height: el.offsetHeight } } : {}),
       })
       update(card.id, (c) => ({ ...c, status: 'graded', results: res.results }))
     } catch (e) {
@@ -51,7 +56,7 @@ export function QuizCard({ card, left, top, scale }: { card: PlacedQuiz; left: n
   }
 
   return (
-    <div className={`quiz-card ${status}`} style={{ left, top, transform: `scale(${scale})` }}>
+    <div ref={cardRef} className={`quiz-card ${status}`} style={{ left, top, transform: `scale(${scale})` }}>
       <div className="quiz-head" onPointerDown={startDrag}>
         <span>{t('quiz.title', { count: quiz.questions.length })}</span>
         {status === 'graded' && (

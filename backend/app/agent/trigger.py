@@ -23,6 +23,7 @@ from typing import Awaitable, Callable
 
 import httpx
 
+from app.agent import geometry as geo
 from app.agent.decision_log import DecisionLog
 from app.agent.handwriting import cluster_lines
 from app.agent.ids import ai_id, command_id
@@ -38,6 +39,7 @@ from app.contracts.models import (
     OfferDismissedEvent,
     PageDwellEvent,
     Point,
+    Rect,
     UICommand,
     UIEvent,
 )
@@ -52,6 +54,8 @@ JEV_MIN_CONFIDENCE = 0.6
 STEP_IN_EVENTS = {"handwriting_block_done", "quiz_answered"}
 REAL_USE_DWELL_S = 240.0  # the policy the eval labels describe; the live demo runs with PROACTIVE_DWELL_S=30  # SCOPE 3.4: step in only after these
 OFFER_COOLDOWN_S = 60.0
+QUIZ_NOTE_GAP = 24.0  # between the quiz card and Metis's notes beside it
+QUIZ_NOTE_MIN_H = 600.0
 MIN_HANDWRITING_LINES = 2
 
 OFFER_TEXT = {
@@ -375,7 +379,7 @@ class TriggerGate:
 
     # -------------------------------------------------------------- quiz results
 
-    async def quiz_answered(self, doc_id: str, page: int | None, graded: list[dict]) -> None:
+    async def quiz_answered(self, doc_id: str, page: int | None, graded: list[dict], card: Rect | None = None) -> None:
         """Graded answers come from the quiz endpoint (SCOPE 4.3), not from the client.
 
         graded: [{question_id, prompt, topic, answer, correct (bool|None), feedback, evidence_id}]
@@ -408,10 +412,19 @@ class TriggerGate:
             + (f" | source {g['source']}" if g.get("source") else "")
             for g in graded
         )
+        beside = None
+        if card is not None:  # the column right of the card: notes on wrong answers go there (write_text)
+            beside = Rect(x=card.x + card.width + QUIZ_NOTE_GAP, y=card.y, width=geo.MARGIN_WIDTH,
+                          height=max(card.height, QUIZ_NOTE_MIN_H))
+        where = (
+            "write that hint beside the quiz card with write_text (leave out near_anchor_text; start the note "
+            "with the question number, e.g. \"2) …\")" if beside else "give that hint"
+        )
         goal = (
             "The student just submitted the quiz; the quiz card already shows right/wrong. Results:\n" + rows
-            + "\nFor each wrong answer, give the first rung of the hint ladder (do not reveal the answer) and "
+            + f"\nFor each wrong answer, {where}: the first rung of the hint ladder, never the answer. Also "
             "highlight its source phrase on the page. If it is unclear whether a wrong answer is a misconception or a slip, call "
             "record_hypotheses with its evidence id and ask ONE discriminating question."
         )
-        self.turns.start(doc_id, "quiz", goal=goal)
+        self.turns.start(doc_id, "quiz", goal=goal,
+                         anchor=Point(x=beside.x, y=beside.y) if beside else None, free_area=beside)

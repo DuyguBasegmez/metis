@@ -245,12 +245,28 @@ export async function mockGradeQuiz(quizId: string, body: QuizAnswers): Promise<
       page_refs: a.question_id === 'q2' ? [2] : [1],
     }
   })
-  const wrong = results.filter((r) => !r.correct).length
+  const wrong = results.filter((r) => !r.correct)
+  // like the real backend: hints on wrong answers are handwritten beside the card, one under the other
+  const card = body.card
+  let y = card?.y ?? 0
+  const hint: Record<string, string> = {
+    q1: '1) Tanıma dön: Av = λv ve v sıfır değilken det(A − λI) ne olmalı?',
+    q2: '2) Çarpanlara ayır: hangi iki sayının çarpımı 6, toplamı 5?',
+    q3: '3) det(A) özdeğerlerin çarpımıdır. Biri 0 ise?',
+  }
+  const notes: UICommand[] = card
+    ? wrong.map((r) => {
+        const text = wrapText(hint[r.question_id] ?? 'Bu soruya bir daha bak.', NOTE_WRAP_CHARS)
+        const at = { x: card.x + card.width + 24, y }
+        y += text.split('\n').length * 26 + 16
+        return { command_id: cmdId(), cmd: 'write_text', id: aiId(), at, text, size: 'm', color: 'red' } as UICommand
+      })
+    : []
   void playScript(`mock-turn-${++turnCounter}`, 'quiz', {
-    tool: ['learner_summary', 'Sonuçlara bakılıyor'],
-    commands: [],
-    text: wrong
-      ? `${results.length - wrong}/${results.length} doğru. Yanlış olan soruda tanıma bir daha bak [[p:1]]; ipucu: $\\det(A - \\lambda I) = 0$ sıfırdan farklı $v$ için ne söylüyor?`
+    tool: ['write_text', 'Testin yanına not yazılıyor'],
+    commands: notes,
+    text: wrong.length
+      ? `${results.length - wrong.length}/${results.length} doğru. İpuçlarını testin yanına yazdım [[p:1]].`
       : 'Hepsi doğru, eline sağlık. İstersen bir sonraki konuya geçelim [[p:2]].',
   })
   return { results }
