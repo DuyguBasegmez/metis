@@ -193,7 +193,20 @@ async function pickScript(req: ChatRequest): Promise<Script> {
 }
 
 async function playTurn(turn_id: string, req: ChatRequest) {
-  await playScript(turn_id, 'chat', await pickScript(req))
+  const started = Date.now()
+  const script = await pickScript(req)
+  await playScript(turn_id, 'chat', script)
+  dispatch('decision', {
+    entry: {
+      id: cmdId(),
+      ts: new Date().toISOString(),
+      trigger: 'chat',
+      chosen: 'tutor_turn',
+      rationale: 'Öğrenci soru sordu.',
+      tools_called: [script.tool[0], ...script.commands.map((c) => c.cmd)],
+      latency_ms: Date.now() - started,
+    },
+  })
 }
 
 async function playScript(turn_id: string, cause: 'chat' | 'proactive' | 'offer', script: Script) {

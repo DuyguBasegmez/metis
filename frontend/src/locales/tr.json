@@ -86,5 +86,52 @@
     "title": "Metis'ten öneri",
     "accept": "Evet, bak",
     "dismiss": "Şimdi değil"
+  },
+  "decisions": {
+    "button": "Neden?",
+    "button_title": "Metis neden bunu yaptı? Her kararın gerekçesi",
+    "title": "Metis neden bunu yaptı?",
+    "intro": "Metis her soruda ve her proaktif olayda bir karar verir: yardım etmek, öneri sunmak ya da sessiz kalmak. Hepsi burada, gerekçesiyle.",
+    "empty": "Henüz karar yok. Bir soru sor ya da bir sayfada biraz bekle.",
+    "close": "Kapat",
+    "options": "Seçenekler",
+    "confidence": "Güven",
+    "tools": "Kullandığı araçlar",
+    "latency": "{{ms}} ms",
+    "trigger": {
+      "chat": "Soru sordun",
+      "page_dwell": "Sayfada bekledin",
+      "handwriting_block_done": "Yazmayı bitirdin",
+      "offer_accepted": "Öneriyi kabul ettin",
+      "offer_dismissed": "Öneriyi geri çevirdin",
+      "proactive": "Kendiliğinden",
+      "offer": "Kabul edilen öneri",
+      "quiz": "Test",
+      "quiz_answer": "Test cevabı"
+    },
+    "chosen": {
+      "stay_silent": "Sessiz kaldı",
+      "offer_help_softly": "Yardım önerdi",
+      "step_in_now": "Hemen müdahale etti",
+      "tutor_turn": "Yanıtladı",
+      "dropped_busy": "Meşguldü, atladı",
+      "explain_current_passage": "Bu bölümü açıkla",
+      "check_handwritten_work": "Çözümü kontrol et",
+      "ask_quick_check_question": "Kısa bir soru sor",
+      "review_weak_topic": "Zayıf konuyu tekrar et"
+    },
+    "tool": {
+      "highlight": "vurgulama",
+      "annotate": "işaretleme",
+      "write_text": "yazı",
+      "pan_to": "görünümü taşıma",
+      "erase": "silme",
+      "draw_diagram": "şema",
+      "search_document": "belgede arama",
+      "get_page_text": "sayfayı okuma",
+      "check_handwritten_work": "çözüm kontrolü",
+      "recheck_work": "yeniden kontrol",
+      "verify_steps": "adım doğrulama"
+    }
   }
 }

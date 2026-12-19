@@ -21,7 +21,7 @@ export function HistoryPanel() {
     <aside className="history-panel">
       <header className="history-header">
         <h3>{t('history.title')}</h3>
-        <button className="icon-btn" title={t('history.close')} onClick={() => useMetis.getState().setHistoryOpen(false)}>
+        <button className="icon-btn" title={t('history.close')} onClick={() => useMetis.getState().setSidePanel(null)}>
           ×
         </button>
       </header>
