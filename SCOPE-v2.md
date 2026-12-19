@@ -17,7 +17,7 @@
 | `log_weak_topic` (a label) | **Learner model** with evidence, mastery and misconception hypotheses + **one diagnostic question** | "Tracks weak spots" becomes a real teacher behaviour, not a tag |
 | No eval | Small, jury-visible eval (Section 9) | Code quality and agentic architecture: 15 points; showing measured behaviour is a cheap win |
 | Security implicit | Explicit list (Section 8) | 15 points + bonus |
-| B owns all backend | B split into **B1 (agent core)** and **B2 (tool plumbing + verifier)** | B was the critical path |
+| B owns all backend | B keeps the agent core; **Verifier moves to C**, A mocks the SSE stream client-side, Diagnoser is a Tutor tool (no own loop), Mermaid diagram moves to stretch | B was the critical path; we are 3 people |
 
 Everything else in v1 (canvas concept, tools, deploy, demo flow) stays.
 
@@ -45,7 +45,7 @@ Unchanged: tools with page-relative/canvas coordinates or anchor text, resolved 
 
 ## 2. Agent architecture
 
-One decision-maker (Tutor), two specialised sub-components with their own loop or their own trust boundary, two deterministic components. No component exists only to inflate the agent count.
+One decision-maker (Tutor), one fast decision model in front of it, two deterministic components. No component exists only to inflate the agent count.
 
 ```
  Client events ──▶ [Trigger gate: Jev]  ──(intervene?)──▶ [Tutor: Claude Opus 5.5 tool loop]
@@ -53,9 +53,9 @@ One decision-maker (Tutor), two specialised sub-components with their own loop o
                                                                  │
              ┌───────────────────┬───────────────────┬──────────┴─────────┐
              ▼                   ▼                   ▼                    ▼
-       Read tools          Canvas tools        Study tools          Diagnoser
-       (doc, pages)        (effectors)         (quiz, grade,        (sub-loop: hypotheses →
-                                                learner model)       discriminating question)
+       Read tools          Canvas tools        Study tools          Diagnose tools
+       (doc, pages)        (effectors)         (quiz, grade,        (record hypotheses,
+                                                learner model)       ask discriminating question)
                                  │                   │
                                  ▼                   ▼
                        Invariant layer ◀────── Verifier (SymPy, sandboxed, no LLM)
@@ -69,7 +69,7 @@ One decision-maker (Tutor), two specialised sub-components with their own loop o
 |---|---|---|
 | **Tutor** | Autonomous agent (our own loop on the Messages API) | The single place pedagogical decisions are made; two agents talking to the student would contradict each other |
 | **Trigger gate** | Decision model (Jev), not an LLM | Runs on every event; must be fast, cheap and return only a typed answer from a closed option set. Escalates to the Tutor only when needed |
-| **Diagnoser** | Sub-loop called by the Tutor as a tool | Keeps hypothesis bookkeeping out of the Tutor's context |
+| **Diagnosis** | Two Tutor tools, not a separate agent: `record_hypotheses` and `ask_diagnostic_question` | The Tutor already holds the context; with 3 people a separate sub-loop is not worth its cost. It can be extracted into its own loop later without changing the tools |
 | **Verifier** | Deterministic function | Mathematical truth must not come from an LLM |
 | **Invariant layer** | Deterministic harness code | Guarantees that hold regardless of what the model outputs |
 
@@ -100,7 +100,7 @@ Every Tutor turn and every trigger decision writes `{ts, trigger, options, chose
 
 ---
 
-## 4. Contracts (frozen at the end of hour 1; owner: B1)
+## 4. Contracts (frozen at the end of hour 1; owner: B)
 
 Contracts live in `contracts/`: `contracts.py` (Pydantic) is the source of truth, and `contracts.ts` is generated from it.
 
@@ -124,7 +124,7 @@ type UICommand =
   | { cmd: "annotate"; kind: "circle" | "underline"; target: Rect; severity: "mistake" | "unverified" | "note";
       note?: { text: string; at: Point }; arrow: boolean }
   | { cmd: "write_text"; text: string; at: Point }
-  | { cmd: "draw_diagram"; mermaid: string; anchor_page: number }
+  | { cmd: "draw_diagram"; mermaid: string; anchor_page: number }   // stretch 1; kept in the contract so it needs no change later
   | { cmd: "pan_to"; page: number; rect?: Rect }
   | { cmd: "offer"; offer_id: string; text: string; at: Point }
   | { cmd: "quiz"; quiz_id: string; question: string; at: Point }
@@ -132,7 +132,7 @@ type UICommand =
 ```
 The server validates every command (schema, coordinates inside canvas extents, element budget) before it is streamed or saved.
 
-### 4.3 Tool interface (B1 ↔ B2 boundary)
+### 4.3 Tool interface
 ```python
 class Tool(Protocol):
     name: str
@@ -140,7 +140,9 @@ class Tool(Protocol):
     async def run(self, args, ctx: TurnCtx) -> ToolResult: ...
 # ToolResult = {model_text: str, ui_commands: list[UICommand], evidence_ref: str | None}
 ```
-B2 implements tools against this interface, and B1's loop and invariant layer only see `Tool`. B1 can write against mocks from minute 60.
+The loop only sees `Tool`. Invariants (I1–I5) are **decorators wrapped around tools**, so tools stay rule-free and every rule lives in one place (`agent/invariants.py`). The Verifier (owned by C) is called only through its API (4.4), which keeps the B ↔ C seam clean.
+
+**Repo layout (avoids merge conflicts):** `frontend/` A · `agent/`, `tools/`, `contracts/` B · `verifier/`, `ingest/`, `eval/`, `deploy/` C. Only B edits `contracts/`.
 
 ### 4.4 Verifier API
 ```python
@@ -172,18 +174,18 @@ The mastery update is BKT with fixed parameters: deterministic and explainable i
 2. Agent chat panel (viewport image, page text, canvas JSON, learner summary).
 3. Highlight and jump with page citations.
 4. AI annotations on the PDF (circle/underline → arrow → handwritten margin note).
-5. AI diagram: **one type only, a concept map** (Mermaid → hand-drawn).
-6. Handwriting saved to DB.
-7. **Check my work, verified:** vision transcription → shown back as "I read: …" (the user can correct it) → Verifier → red/orange mark per I1 + hint ladder.
-8. **Quiz + learner model + diagnosis:** quiz from the pages in view; grading; evidence-backed mastery; on an ambiguous error, the Diagnoser asks **one** discriminating question; "what should I study?" answers from evidence with jump links.
-9. **Proactive tutor (minimal)** with the Jev gate (Section 3).
-10. **Decision log panel.**
-11. Deployed live (Docker Compose on the VM), README, architecture diagram, **eval table**.
+5. Handwriting saved to DB.
+6. **Check my work, verified:** vision transcription → shown back as "I read: …" (the user can correct it) → Verifier → red/orange mark per I1 + hint ladder.
+7. **Quiz + learner model + diagnosis:** quiz from the pages in view; grading; evidence-backed mastery; on an ambiguous error, the Tutor asks **one** discriminating question; "what should I study?" answers from evidence with jump links.
+8. **Proactive tutor (minimal)** with the Jev gate (Section 3).
+9. **Decision log panel.**
+10. Deployed live (Docker Compose on the VM), README, architecture diagram, **eval table**.
 
 ### Stretch (in order)
-1. Voice output for hints (Web Speech API), which helps accessibility.
-2. Second diagram type (flowchart).
-3. Rearrange or tidy notes on command.
+1. AI concept map (Mermaid → hand-drawn), placed beside the page.
+2. Voice output for hints (Web Speech API), which helps accessibility.
+3. Diagnosis eval with simulated students (Section 9).
+4. Rearrange or tidy notes on command.
 
 ### Cut
 Accounts (single default user), PPTX, multi-user, mobile layout, LaTeX on canvas, freehand AI sketches, multi-session spaced repetition (mentioned in the pitch as the next step only).
@@ -220,13 +222,13 @@ Files: PDFs + page PNGs (Docker volume)
 
 | Role | Model | Why |
 |---|---|---|
-| Tutor, Diagnoser, vision transcription | Claude Opus 5.5 | Reasoning + vision quality |
+| Tutor (incl. diagnosis), vision transcription | Claude Opus 5.5 | Reasoning + vision quality |
 | Trigger gate | Jev (TypeSafe AI) | Typed decisions with calibrated probabilities, sub-second, effectively free |
 | Simulated student (eval only) | A cheaper Claude model | Volume |
 
 ---
 
-## 8. Security (owner: C, with B2 for validation)
+## 8. Security (owner: C; command validation and I5–I6 by B)
 - API keys only on the server; the frontend never calls model APIs directly.
 - Upload: PDF MIME + magic-byte check, ≤ 20 MB, ≤ 40 pages, rendered in a worker with a timeout.
 - Rate limit per IP on `/chat` and `/events` (slowapi or Caddy).
@@ -237,16 +239,16 @@ Files: PDFs + page PNGs (Docker volume)
 
 ---
 
-## 9. Evaluation (owner: C; B1 provides hooks)
+## 9. Evaluation (owner: C; B provides hooks)
 Run with `python -m eval.run`, which outputs a table in the README and on the `/eval` page.
 
 | Suite | Set | Metrics |
 |---|---|---|
-| Check my work | 15 handwritten solutions with planted errors + 5 correct (team writes them, 12:00–14:00) | First-error localisation accuracy; **false red-mark rate (target 0)**; unverified rate |
+| Check my work | 15 handwritten solutions with planted errors + 5 correct (each of the 3 writes ~7 during 12:00–14:00, typed ground truth alongside) | First-error localisation accuracy; **false red-mark rate (target 0)**; unverified rate |
 | Ablation | Same set, Verifier off (vision only) | False red-mark rate with and without the Verifier, which is the slide |
 | Trigger gate | 20 scripted event scenarios, labelled by the team (intervene or not, which help) | Agreement with labels; Jev p50 latency vs Tutor-only decision |
-| Diagnosis | Simulated student with 1 of 5 injected misconceptions × 3 runs | Diagnosis accuracy; questions needed; answer-leak rate (I2, target 0) |
 | Hint quality | 10 hint outputs, LLM-as-judge with a rubric (non-leaking, Socratic, clear Turkish) + human spot check | Rubric score; judge–human agreement |
+| *Diagnosis (stretch)* | *Simulated student with 1 of 5 injected misconceptions × 3 runs* | *Diagnosis accuracy; questions needed; answer-leak rate (I2, target 0)* |
 
 LLM-as-judge is used only for hint quality. Correctness and diagnosis are measured against ground truth.
 
@@ -256,21 +258,21 @@ LLM-as-judge is used only for hint quality. Correctness and diagnosis are measur
 
 **Integration checkpoints:** **12:00** contracts frozen · **14:00** chat → highlight on the live URL · **16:00** check-my-work + proactive offer integrated · **17:30** eval run.
 
-| Time | A: Canvas / frontend | B1: Agent core (Sude) | B2: Tool plumbing + Verifier | C: Data / infra / eval / pitch |
-|---|---|---|---|---|
-| 11–12 | Vite + React + Excalidraw, pan/draw | **Contracts (Section 4)**, loop skeleton with mock tools | SSE endpoint emitting mock UICommands (unblocks A) | VM, Compose, Postgres, Caddy, deploy |
-| 12–14 | PDF pages on canvas, save/load scene | Tutor loop + read/study tools, invariant layer, decision log | Canvas tool schemas + command validator, anchor-text → coords | Upload → PyMuPDF, learner-model tables; eval set writing starts |
-| 14–16 | Apply commands + animation, highlight, pan_to, event emitter | Trigger gate (Jev + fallback), Diagnoser sub-loop | Verifier service + annotate/diagram tools | Security list, rate limits |
-| 16–17:30 | Check-my-work UX, offer bubble, decision log panel | Prompt tuning, viewport context, eval hooks | Check-my-work end to end with A | Eval runner, README, architecture diagram, demo PDF |
-| 17:30–18:30 | Polish only | Fix what the eval shows | Fix what the eval shows | Eval table, rehearsal on the live URL, **backup demo video** |
-| **18:30** | **Feature freeze.** Fixes only. | | | |
+| Time | A: Canvas / frontend | B: Agent core (Sude) | C: Data / infra / Verifier / eval / pitch |
+|---|---|---|---|
+| 11–12 | Vite + React + Excalidraw, pan/draw; **client-side mock SSE stream** built from `contracts.ts` (A is never blocked by B) | **Contracts (Section 4)**, loop skeleton with mock tools, first Claude call | VM, Compose, Postgres, Caddy, deploy |
+| 12–14 | PDF pages on canvas, save/load scene | Real SSE endpoint, Tutor loop + read/study tools, canvas tool schemas, anchor-text → coords, invariant decorators + command validator | Upload → PyMuPDF, learner-model tables; everyone writes ~7 eval samples in short breaks |
+| 14–16 | Apply commands + animation, highlight, pan_to, event emitter | `annotate` with I1 wired to the Verifier API, trigger gate (Jev + fallback), diagnose tools, decision log | **Verifier service** (4.4), security list, rate limits |
+| 16–17:30 | Check-my-work UX, offer bubble, decision log panel | Check-my-work end to end with A, prompt tuning, viewport context, eval hooks | Eval runner, README, architecture diagram, demo PDF |
+| 17:30–18:30 | Polish only; stretch 1 if everything is green | Fix what the eval shows | Eval table, rehearsal on the live URL, **backup demo video** |
+| **18:30** | **Feature freeze.** Fixes only. | | |
 
-**If there is no fourth person for B2:** C takes the Verifier at 14–16 (a pure function with a clear API), B1 takes anchor-text resolution, and the diagram tool moves to stretch.
+**Cut order if B falls behind** (check at 16:00): 1) Jev → rules + Tutor escalation only; 2) diagnose tools → Tutor asks the question in plain chat; 3) hint-quality eval suite. The Verifier, invariants and decision log are never cut; they are the engineering story.
 
 ---
 
 ## 11. Demo script (5 min)
-1. Open a lecture PDF and ask **"explain this derivation."** Pan, highlight, circled term with a margin note, a concept map draws itself.
+1. Open a lecture PDF and ask **"explain this derivation."** Pan, highlight, circled term with a margin note (and a concept map if stretch 1 landed).
 2. **Stay on the page silently.** Metis offers help in the margin by itself. Open the decision log: the trigger, the options, the confidence and why.
 3. Solve a problem by hand and make a planted mistake, then ask **"check my work."** "I read: …", a red circle only on the verified wrong step, a hint instead of the answer.
 4. Metis asks **one diagnostic question** to tell a misconception from a slip; answer it.
