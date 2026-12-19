@@ -2,7 +2,7 @@ import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState } from '@excalidraw/excalidraw/types'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { openAskBox } from '../ask/openAskBox'
 import { useThreads } from '../ask/threads'
@@ -27,11 +27,6 @@ function TopRightButtons() {
   const placing = useThreads((s) => s.placing)
   return (
     <div className="canvas-actions">
-      {!IS_MOCK && (
-        <a className="canvas-action" href={window.location.pathname} title={t('app.documents_button_title')}>
-          {t('app.documents_button')}
-        </a>
-      )}
       <button
         className={`canvas-action primary${placing ? ' active' : ''}`}
         title={t('ask.button_title')}
@@ -43,29 +38,99 @@ function TopRightButtons() {
       >
         {t('ask.button')} {!sidePanel && <kbd>{t('ask.shortcut')}</kbd>}
       </button>
+      <div className="canvas-action-group" role="group" aria-label={t('app.panels_label')}>
+        <button
+          aria-pressed={sidePanel === 'history'}
+          className={`canvas-action${sidePanel === 'history' ? ' active' : ''}`}
+          onClick={() => toggle('history')}
+        >
+          {t('history.button')}
+        </button>
+        <button
+          aria-pressed={sidePanel === 'decisions'}
+          className={`canvas-action${sidePanel === 'decisions' ? ' active' : ''}`}
+          title={t('decisions.button_title')}
+          onClick={() => toggle('decisions')}
+        >
+          {t('decisions.button')}
+          {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
+        </button>
+        <button
+          aria-pressed={sidePanel === 'topics'}
+          className={`canvas-action${sidePanel === 'topics' ? ' active' : ''}`}
+          title={t('topics.button_title')}
+          onClick={() => toggle('topics')}
+        >
+          {t('topics.button')}
+        </button>
+      </div>
+      <MoreMenu />
+    </div>
+  )
+}
+
+/**
+ * Rarely used actions (documents, PDF export, sign out) behind one button, so the bar keeps the
+ * primary action and the panels. The menu stays mounted while closed: an export in progress keeps
+ * its state. Closes on Escape (focus back to the button) and on a click outside.
+ */
+function MoreMenu() {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      button.current?.focus()
+    }
+    window.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('keydown', onKey, true)
+    root.current?.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus()
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  return (
+    <div className="more-menu" ref={root}>
       <button
-        className={`canvas-action${sidePanel === 'history' ? ' active' : ''}`}
-        onClick={() => toggle('history')}
+        ref={button}
+        className={`canvas-action more-trigger${open ? ' active' : ''}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('app.more')}
+        title={t('app.more')}
+        onClick={() => setOpen((v) => !v)}
       >
-        {t('history.button')}
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+          <circle cx="5" cy="12" r="2" fill="currentColor" />
+          <circle cx="12" cy="12" r="2" fill="currentColor" />
+          <circle cx="19" cy="12" r="2" fill="currentColor" />
+        </svg>
       </button>
-      <button
-        className={`canvas-action${sidePanel === 'decisions' ? ' active' : ''}`}
-        title={t('decisions.button_title')}
-        onClick={() => toggle('decisions')}
-      >
-        {t('decisions.button')}
-        {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
-      </button>
-      <button
-        className={`canvas-action${sidePanel === 'topics' ? ' active' : ''}`}
-        title={t('topics.button_title')}
-        onClick={() => toggle('topics')}
-      >
-        {t('topics.button')}
-      </button>
-      <ExportPdfButton />
-      {!IS_MOCK && <SignOutButton />}
+      <div className="more-popover" role="menu" hidden={!open}>
+        {!IS_MOCK && (
+          <a className="more-item" role="menuitem" href={window.location.pathname} title={t('app.documents_button_title')}>
+            {t('app.documents_button')}
+          </a>
+        )}
+        <ExportPdfButton />
+        {!IS_MOCK && (
+          <>
+            <hr className="more-sep" />
+            <SignOutButton />
+          </>
+        )}
+      </div>
     </div>
   )
 }
@@ -79,7 +144,8 @@ function ExportPdfButton() {
   const [failed, setFailed] = useState(false)
   return (
     <button
-      className={`canvas-action${failed ? ' error' : ''}`}
+      role="menuitem"
+      className={`more-item${failed ? ' error' : ''}`}
       disabled={!ready || !doc || progress !== null}
       title={failed ? t('export.failed') : t('export.button_title')}
       onClick={async () => {
@@ -110,7 +176,8 @@ function SignOutButton() {
   const [failed, setFailed] = useState(false)
   return (
     <button
-      className={`canvas-action${failed ? ' error' : ''}`}
+      role="menuitem"
+      className={`more-item${failed ? ' error' : ''}`}
       disabled={busy}
       title={failed ? t('auth.errors.signout_failed') : t('app.signout_button_title', { email: email ?? '' })}
       onClick={async () => {
@@ -128,6 +195,7 @@ function SignOutButton() {
       }}
     >
       {failed ? t('app.signout_failed_short') : t('auth.signout')}
+      {email && !failed && <span className="more-item-sub">{email}</span>}
     </button>
   )
 }

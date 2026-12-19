@@ -6,7 +6,9 @@
     "documents_button": "Belgeler",
     "documents_button_title": "Belge listesine dön",
     "signout_button_title": "Çıkış yap ({{email}})",
-    "signout_failed_short": "Çıkış yapılamadı"
+    "signout_failed_short": "Çıkış yapılamadı",
+    "more": "Diğer: belgeler, PDF indir, çıkış",
+    "panels_label": "Paneller"
   },
   "export": {
     "button": "PDF indir",

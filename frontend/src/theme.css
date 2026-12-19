@@ -447,3 +447,129 @@ button:disabled {
     animation: none;
   }
 }
+
+/* ---------- top-right bar: primary action, one panel group, one "more" menu (Hick: fewer choices) */
+
+.canvas-action {
+  white-space: nowrap;
+}
+
+.canvas-action-group {
+  display: inline-flex;
+  border-radius: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.canvas-action-group > .canvas-action {
+  border-radius: 0;
+  box-shadow: none;
+  margin-left: -1px;
+}
+
+.canvas-action-group > .canvas-action:first-child {
+  margin-left: 0;
+  border-radius: 10px 0 0 10px;
+}
+
+.canvas-action-group > .canvas-action:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+/* the active one draws its border above its neighbours */
+.canvas-action-group > .canvas-action.active,
+.canvas-action-group > .canvas-action:hover {
+  position: relative;
+  z-index: 1;
+}
+
+.canvas-action-group > .canvas-action:active:not(:disabled) {
+  transform: none;
+}
+
+.more-menu {
+  position: relative;
+}
+
+.more-trigger {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+  color: var(--muted-ink);
+}
+
+.more-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 220px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  transform-origin: top right;
+  animation: pop-in 160ms var(--ease-out);
+}
+
+.more-popover[hidden] {
+  display: none;
+}
+
+.excalidraw .more-item,
+.more-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--t-fast) var(--ease-out);
+}
+
+.more-item:hover:not(:disabled),
+.more-item:focus-visible {
+  background: var(--brand-softer);
+  outline: none;
+}
+
+.more-item:disabled {
+  color: var(--muted-ink);
+  cursor: progress;
+}
+
+.more-item.error {
+  color: var(--danger);
+}
+
+.more-item-sub {
+  font-size: 12px;
+  color: var(--muted-ink);
+}
+
+.more-sep {
+  margin: 4px 6px;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-popover {
+    animation: none;
+  }
+}
