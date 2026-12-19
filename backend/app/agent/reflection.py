@@ -240,7 +240,8 @@ Reply with JSON only:
 {"changes": [{"op": "add", "kind": "works|avoid|prefers", "text": "...", "evidence": ["msg:7"]},
              {"op": "update", "id": "n1", "text": "...", "evidence": ["att-..."]},
              {"op": "remove", "id": "n2", "reason": "..."}],
- "summary": "one short Turkish sentence for the student-visible log, or empty",
+ "summary": "the lesson in one short Turkish sentence for the student-visible log (what works for \
+this student, not what happened in the turn), or empty",
  "confidence": 0.0}"""
 
 
