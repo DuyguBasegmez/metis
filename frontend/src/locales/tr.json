@@ -4,7 +4,9 @@
     "backend_down": "Sunucuya ulaşılamıyor",
     "mock_badge": "Deneme modu",
     "documents_button": "Belgeler",
-    "documents_button_title": "Belge listesine dön"
+    "documents_button_title": "Belge listesine dön",
+    "signout_button_title": "Çıkış yap ({{email}})",
+    "signout_failed_short": "Çıkış yapılamadı"
   },
   "document": {
     "loading": "Belge yükleniyor…",
