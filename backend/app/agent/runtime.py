@@ -23,11 +23,15 @@ from app.tools.canvas import Annotate, Erase, Highlight, PanTo, WriteText
 from app.tools.check import CheckHandwrittenWork, HandwritingBlocks, RecheckWork
 from app.verifier import verify_steps
 from app.tools.doc_source import DbDocumentSource, DocumentSource
+from app.tools.learn import MakeQuiz, RecordHypotheses, ResolveHypotheses, StudyOverview
 from app.tools.read import GetPageText, SearchDocument
+from app.agent.learning import Learner, default_learner
+from app.agent.quizzes import PgQuizStore, QuizStore
 
 
 def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: HandwritingBlocks | None = None,
-                vision: Vision | None = None) -> list[Tool]:
+                vision: Vision | None = None, learner: Learner | None = None,
+                quizzes: QuizStore | None = None) -> list[Tool]:
     """Tool order is fixed: it is part of the cached prompt prefix."""
     canvas = [CommandValidator(docs), ElementBudget(limit=25)]  # validator first, budget counts only valid output
     return [
@@ -38,9 +42,15 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: Handwriting
         guarded(Annotate(docs, checks), VerifiedMistakesOnly(checks), *canvas),
         guarded(WriteText(docs), *canvas),
         guarded(Erase(), *canvas),
-        CheckHandwrittenWork(checks, blocks or HandwritingBlocks(), (vision or Vision()).transcribe, verify_steps),
+        CheckHandwrittenWork(checks, blocks or HandwritingBlocks(), (vision or Vision()).transcribe, verify_steps,
+                             learner),
         RecheckWork(checks, verify_steps),
-    ]
+    ] + ([] if learner is None else [
+        MakeQuiz(quizzes or QuizStore(), learner),
+        RecordHypotheses(learner),
+        ResolveHypotheses(learner),
+        StudyOverview(learner),
+    ])
 
 
 docs = DbDocumentSource()
@@ -48,13 +58,16 @@ checks = PgCheckRegistry()
 blocks = HandwritingBlocks()
 history = PgConversationStore()
 decisions = PgDecisionLog(hub)
+learner = default_learner()
+quizzes = PgQuizStore()
+vision_llm = AnthropicLLM()  # side calls (vision, grading): never the Tutor's history
 
 if llm_configured():
-    tutor = Tutor(AnthropicLLM(), tools=build_tools(docs, checks, blocks), docs=docs, history=history,
-                  decisions=decisions)
+    tutor = Tutor(AnthropicLLM(), tools=build_tools(docs, checks, blocks, learner=learner, quizzes=quizzes),
+                  docs=docs, history=history, decisions=decisions, learner=learner)
 elif settings.mock_tutor:
     tutor = MockTutor()
 else:
     tutor = UnavailableTutor()
 turns = TurnManager(hub, tutor, decisions)
-gate = TriggerGate(turns, decisions, docs)
+gate = TriggerGate(turns, decisions, docs, learner=learner)

@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
+from app.agent.learning import Learner, learner_context
 from app.agent.llm import LLM
 from app.agent.prompts import SYSTEM_PROMPT, user_turn_content
 from app.agent.turns import TurnCtx, TurnError
@@ -101,12 +102,14 @@ class Tutor:
         decisions: DecisionLog,
         budgets: Budgets = Budgets(),
         clock: Callable[[], float] = time.monotonic,
+        learner: Learner | None = None,
     ) -> None:
         self.llm = llm
         self.tools = {t.name: t for t in tools}
         self.tool_defs = [tool_schema(t) for t in tools]  # fixed order → cache-stable prefix
         self.docs = docs
         self.history = history
+        self.learner = learner  # None in tests that don't need it
         self.drawn: dict[str, set[str]] = {}  # doc_id → AI element ids drawn in earlier turns
         self.decisions = decisions
         self.budgets = budgets
@@ -122,12 +125,13 @@ class Tutor:
         await self.history.load(ctx.doc_id)
         pages = await self._visible_pages(ctx.doc_id, req)
         gone = self._gone_marks(ctx.doc_id, req)
+        learner_text = await learner_context(self.learner, ctx.doc_id) if self.learner is not None else None
         self.history.append(
             ctx.doc_id,
             {
                 "role": "user",
                 "content": user_turn_content(
-                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone
+                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone, learner_text
                 ),
             },
         )

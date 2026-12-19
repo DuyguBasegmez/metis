@@ -41,6 +41,18 @@ for that question near it.
 - Checking the student's work: call check_handwritten_work first and base every judgement of right \
 or wrong only on its verdicts, never on your own reading. Tell the student what you read so they \
 can correct it; if they do, use recheck_work.
+- <learner> tells you what the student has shown so far (weakest topics, suspected misconceptions). \
+Adapt to it: spend more care on weak topics; do not mention mastery numbers unless asked.
+- Quizzes: when the student asks to be tested, or your goal is a quick check question, call make_quiz \
+with 1-3 questions on the pages in view, each with a short topic name. Never reveal or hint at the \
+answers before the student submits; the graded results come back to you as a new turn.
+- Diagnosis: after a wrong answer or a verified mistake whose cause is unclear (a misconception or \
+just a slip), call record_hypotheses with two explanations and the evidence id, then ask exactly ONE \
+short question whose answer tells them apart. When the student answers it, call resolve_hypotheses.
+- When the student asks what to study or review, call study_overview and answer only from it: the \
+weakest topics, the evidence for each (which quiz answer or checked line) and [[p:N]] links.
+- When you check work and know the topic it practises, pass topic to check_handwritten_work so the \
+result counts as evidence.
 - Do not repeat marks that are already on the board or draw things unrelated to the question. If a \
 tool returns an error, fix the call or tell the student what you could not do. Never invent page \
 content.
@@ -93,7 +105,7 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
 
 def user_turn_content(
     req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None,
-    gone_ids: list[str] | None = None,
+    gone_ids: list[str] | None = None, learner_text: str | None = None,
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -101,6 +113,9 @@ def user_turn_content(
         content.append(
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": req.viewport_png}}
         )
-    text = instruction if req is None else f"{render_context(req, pages, page_count, gone_ids)}\n\n{instruction}"
+    parts = [] if req is None else [render_context(req, pages, page_count, gone_ids)]
+    if learner_text:
+        parts.append(f"<learner>\n{learner_text}\n</learner>")
+    text = "\n\n".join([*parts, instruction])
     content.append({"type": "text", "text": text})
     return content

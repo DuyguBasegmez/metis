@@ -8,12 +8,13 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app import verifier
-from app.api import auth, chat, decisions, documents, eval as eval_api, events, health, stream
+from app.api import auth, chat, decisions, documents, eval as eval_api, events, health, learner, quizzes, stream
 from app.db import Base, engine
 from app.ingest import tables as _ingest_tables  # noqa: F401  # register tables on Base
 from app.learner import tables as _learner_tables  # noqa: F401
 from app.agent import checks as _check_tables  # noqa: F401
 from app.agent import pg_stores as _b_tables  # noqa: F401  # messages, decision_log
+from app.agent import quizzes as _quiz_tables  # noqa: F401  # quizzes, quiz_attempts
 from app.csrf import OriginCheckMiddleware
 from app.ratelimit import RateLimitMiddleware
 
@@ -40,7 +41,7 @@ app = FastAPI(title="Metis", lifespan=lifespan)
 app.add_middleware(RateLimitMiddleware)
 app.add_middleware(OriginCheckMiddleware)  # added last = runs first
 
-for module in (health, auth, stream, documents, eval_api, chat, events, decisions):
+for module in (health, auth, stream, documents, eval_api, chat, events, decisions, quizzes, learner):
     app.include_router(module.router, prefix="/api")
 
 
