@@ -375,7 +375,28 @@
 
 /* ---------- right: the form */
 
+.auth-back {
+  position: absolute;
+  top: 28px;
+  left: 32px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted-ink);
+  text-decoration: none;
+  transition:
+    color var(--t-fast),
+    background var(--t-fast);
+}
+
+.auth-back:hover {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
 .auth-main {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
