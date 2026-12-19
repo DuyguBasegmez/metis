@@ -8,12 +8,15 @@ Usage from B (all async):
     ids = await learner.record_hypotheses(topic_id, [{"text": "...", "prob": 0.6}], [ev_id])
     await learner.set_hypothesis_status(ids[0], "confirmed", diag_ev_id)
     model = await learner.learner_summary(doc_id)
+    text = await learner.learner_brief(doc_id)   # short text for the per-turn context
 Bad input raises learner.LearnerError (a ValueError): return its message to the model.
 """
 
 from app.learner.service import (  # noqa: F401
     LearnerError,
     bkt_step,
+    format_brief,
+    learner_brief,
     learner_summary,
     record_evidence,
     record_hypotheses,
