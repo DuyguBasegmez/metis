@@ -173,3 +173,12 @@ async def test_write_text_goes_beside_ask_box():
     c.request.ask_at = Point(x=300, y=600)
     at = (await canvas(WriteText(docs)).run(WriteTextInput(page=1, text="ipucu"), c)).ui_commands[0].root.at
     assert abs(at.y + 12 - 600) < 30  # vertically centred on the ask box
+
+
+async def test_write_text_goes_to_turn_anchor_without_ask_box():
+    # accepted offer / proactive turn: no ask box, the text goes where the offer was
+    from app.contracts.models import Point
+    c = ctx()
+    c.anchor = Point(x=640, y=500)
+    at = (await canvas(WriteText(docs)).run(WriteTextInput(page=1, text="Soru: det = ?"), c)).ui_commands[0].root.at
+    assert abs(at.y + 12 - 500) < 30

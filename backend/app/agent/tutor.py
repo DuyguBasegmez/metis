@@ -276,5 +276,8 @@ class Tutor:
         if isinstance(ctx.request, ChatRequest):
             return f"Student's message:\n{ctx.request.message}"
         if ctx.goal:
-            return f"The student did not write anything. Your goal for this turn: {ctx.goal}"
+            return (
+                f"The student did not write anything. Your goal for this turn: {ctx.goal}\n"
+                "There is no chat box in this turn: put what the student should read on the board."
+            )
         return "The student did not write anything. Decide whether a short, helpful step is useful."

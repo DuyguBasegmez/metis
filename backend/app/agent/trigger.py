@@ -60,20 +60,27 @@ OFFER_TEXT = {
     "review_weak_topic": "Zorlandığın konuya birlikte bakalım mı?",
 }
 
+# There is no ask box in these turns (cause "proactive" / "offer"): what the student should see goes
+# on the board. The chat text only lands in the history panel.
 GOALS = {
     "check_handwritten_work": (
-        "The student just finished writing a solution by hand. Check it with check_handwritten_work, say "
-        "what you read, mark only verified mistakes and give the first hint. Keep it short."
+        "The student just finished writing a solution by hand. Check it with check_handwritten_work and "
+        "mark only verified mistakes. Put what you read and the first hint in the annotate note on the "
+        "marked line, so it can be read on the board. Keep it short."
     ),
     "explain_current_passage": (
-        "The student has been on page {page} for a while and wants help. Explain the passage in view that "
-        "is most likely hard, briefly, and point at it on the board. End with one question."
+        "The student has been on page {page} for a while and wants help. Point at the passage in view that "
+        "is most likely hard (highlight it) and write a short explanation and one question on the board with "
+        "write_text."
     ),
     "ask_quick_check_question": (
-        "Ask the student one short question that checks understanding of page {page}, then wait."
+        "Write one short question that checks understanding of page {page} on the board with write_text "
+        "(no near_anchor_text: it goes where the offer was, and the student answers right below it). "
+        "Do not answer it."
     ),
     "review_weak_topic": (
-        "Briefly review the student's weak topic ({topics}) with a page link and ask one question."
+        "Briefly review the student's weak topic ({topics}): point at it on the board and write one question "
+        "with write_text."
     ),
 }
 
@@ -232,6 +239,7 @@ class _Offer:
     help_kind: str
     page: int | None
     goal: str
+    at: Point | None = None
 
 
 @dataclass
@@ -301,15 +309,20 @@ class TriggerGate:
         goal = GOALS[decision.help_kind].format(page=page, topics=", ".join(state["weak_topics"]) or "-")
         self._doc(event.doc_id).last_offer_at = self.clock()
         if decision.intervention == "step_in_now":
-            self.turns.try_start_proactive(event.doc_id, request=event, goal=goal, trigger=event.type)
+            anchor = None
+            if isinstance(event, HandwritingBlockDoneEvent):  # beside the work it is about
+                anchor = Point(x=event.bbox.x + event.bbox.width + 24, y=event.bbox.y)
+            self.turns.try_start_proactive(event.doc_id, request=event, goal=goal, trigger=event.type,
+                                           anchor=anchor)
         else:
             await self._offer(event, decision.help_kind, page, goal)
 
     async def _offer(self, event: EventContext, help_kind: str, page: int | None, goal: str) -> None:
-        offer = _Offer(f"off-{uuid.uuid4().hex[:8]}", ai_id(), help_kind, page, goal)
+        at = await self._offer_at(event, page)
+        offer = _Offer(f"off-{uuid.uuid4().hex[:8]}", ai_id(), help_kind, page, goal, at)
         self._doc(event.doc_id).offers[offer.offer_id] = offer
         cmd = OfferCommand(command_id=command_id(), cmd="offer", offer_id=offer.offer_id, id=offer.element_id,
-                           text=OFFER_TEXT[help_kind], at=await self._offer_at(event, page))
+                           text=OFFER_TEXT[help_kind], at=at)
         self.turns.hub.publish(event.doc_id, UIEvent(turn_id=f"gate-{offer.offer_id}", command=UICommand(root=cmd)))
 
     async def _offer_at(self, event: EventContext, page: int | None) -> Point:
@@ -338,7 +351,7 @@ class TriggerGate:
         self.decisions.record(event.doc_id, trigger="offer_accepted", options=["start_tutor"], chosen="start_tutor",
                               rationale=f"The student accepted the offer ({offer.help_kind}).",
                               payload={"offer_id": offer.offer_id, "help_kind": offer.help_kind})
-        self.turns.start(event.doc_id, "offer", request=event, goal=offer.goal)
+        self.turns.start(event.doc_id, "offer", request=event, goal=offer.goal, anchor=offer.at)
 
     def _dismissed(self, event: OfferDismissedEvent) -> None:
         st = self._doc(event.doc_id)

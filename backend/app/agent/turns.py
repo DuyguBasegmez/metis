@@ -24,6 +24,7 @@ from app.contracts.models import (
     DecisionLogEntry,
     DoneEvent,
     ErrorEvent,
+    Point,
     TextDeltaEvent,
     ToolStatusEvent,
     TurnStartEvent,
@@ -57,6 +58,9 @@ class TurnCtx:
     goal: str | None
     request: BaseModel | None
     hub: StreamHub = field(repr=False)
+    # Where this turn's board content belongs when there is no ask box: the accepted offer's spot,
+    # or beside the handwriting that triggered a proactive turn. write_text places text there.
+    anchor: Point | None = None
     # Per-turn scratch space for tools and invariants (element budget, placed rects, created ids).
     state: dict = field(default_factory=dict)
 
@@ -92,11 +96,13 @@ class TurnManager:
         return self._lock(doc_id).locked()
 
     def start(
-        self, doc_id: str, cause: Cause, request: BaseModel | None = None, goal: str | None = None
+        self, doc_id: str, cause: Cause, request: BaseModel | None = None, goal: str | None = None,
+        anchor: Point | None = None,
     ) -> str:
         """Schedule a turn; queues behind a running turn. Returns the turn_id immediately."""
         ctx = TurnCtx(
-            turn_id=str(uuid.uuid4()), doc_id=doc_id, cause=cause, goal=goal, request=request, hub=self.hub
+            turn_id=str(uuid.uuid4()), doc_id=doc_id, cause=cause, goal=goal, request=request, hub=self.hub,
+            anchor=anchor,
         )
         task = asyncio.create_task(self._run(ctx), name=f"turn-{ctx.turn_id}")
         self._tasks.add(task)
@@ -104,7 +110,8 @@ class TurnManager:
         return ctx.turn_id
 
     def try_start_proactive(
-        self, doc_id: str, request: BaseModel | None = None, goal: str | None = None, trigger: str = "proactive"
+        self, doc_id: str, request: BaseModel | None = None, goal: str | None = None, trigger: str = "proactive",
+        anchor: Point | None = None,
     ) -> str | None:
         """Start a proactive turn only if the document is idle; otherwise log `dropped_busy`."""
         if self.is_busy(doc_id):
@@ -127,7 +134,7 @@ class TurnManager:
                 ),
             )
             return None
-        return self.start(doc_id, "proactive", request=request, goal=goal)
+        return self.start(doc_id, "proactive", request=request, goal=goal, anchor=anchor)
 
     async def _run(self, ctx: TurnCtx) -> None:
         async with self._lock(ctx.doc_id):
