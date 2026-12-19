@@ -500,6 +500,47 @@
       "title": "EventContext",
       "type": "object"
     },
+    "EvidenceItem": {
+      "description": "One observation behind a topic's mastery: a graded quiz answer, a checked line, a diagnostic answer.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "quiz",
+            "check",
+            "diagnostic"
+          ],
+          "type": "string"
+        },
+        "correct": {
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "ts": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "correct",
+        "ts"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
     "HandwritingBlockDoneEvent": {
       "properties": {
         "doc_id": {
@@ -1281,6 +1322,14 @@
           "default": [],
           "items": {
             "$ref": "#/$defs/Hypothesis"
+          },
+          "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "description": "The most recent evidence, newest first (at most 5)",
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
           },
           "type": "array"
         }

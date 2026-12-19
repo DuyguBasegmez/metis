@@ -65,6 +65,7 @@ export function dispatch<K extends StreamEventName>(name: K, data: Handlers[K]):
       break
     case 'done':
       onTurnDone((data as DoneEvent).turn_id)
+      useMetis.getState().bumpLearner() // checks, quizzes and diagnoses feed the learner model
       break
     case 'error': {
       const e = data as ErrorEvent

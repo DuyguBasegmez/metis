@@ -1,7 +1,7 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
 import type {
-  AuthRequest, ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, QuizAnswers, QuizResult,
+  AuthRequest, ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, LearnerModel, MetisEvent, QuizAnswers, QuizResult,
   Scene, TurnAccepted, User,
 } from '../contracts'
 import { IS_MOCK } from '../config'
@@ -139,6 +139,15 @@ export async function postEvent(event: MetisEvent): Promise<EventAccepted> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(event),
   })
+}
+
+/** What Metis knows about the student on this document: topics, weakest first, with their evidence. */
+export async function getLearnerModel(docId: string): Promise<LearnerModel> {
+  if (IS_MOCK) {
+    const { mockLearnerModel } = await import('../stream/mockBackend')
+    return mockLearnerModel()
+  }
+  return request(`/api/documents/${encodeURIComponent(docId)}/learner-model`)
 }
 
 /** Dev tool: Metis forgets this document (history, decisions, learner model, quizzes, checks). */

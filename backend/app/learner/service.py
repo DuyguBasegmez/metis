@@ -16,7 +16,7 @@ from typing import Literal, TypedDict
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.contracts import Hypothesis, LearnerModel, TopicState
+from app.contracts import EvidenceItem, Hypothesis, LearnerModel, TopicState
 from app.db import SessionLocal
 from app.ingest.service import iso_utc
 from app.ingest.tables import utcnow
@@ -24,6 +24,7 @@ from app.learner.tables import EvidenceRow, HypothesisRow, MasteryRow, TopicRow
 
 # BKT parameters (fixed, deterministic)
 P_INIT = 0.3   # prior that the student already knows a new topic
+EVIDENCE_PER_TOPIC = 5  # recent evidence shown with each topic (the "why" behind its mastery)
 P_LEARN = 0.1  # chance to learn the topic between two observations
 P_SLIP = 0.1   # knows it, answers wrong
 P_GUESS = 0.2  # doesn't know it, answers right
@@ -190,11 +191,20 @@ async def learner_summary(document_id: str) -> LearnerModel:
                 hyps.setdefault(str(h.topic_id), []).append(
                     Hypothesis(id=str(h.id), text=h.text, prob=h.prob, status=h.status)
                 )
+        evidence: dict[str, list[EvidenceItem]] = {}
+        if topic_ids:
+            for e in await s.scalars(
+                select(EvidenceRow).where(EvidenceRow.topic_id.in_(topic_ids)).order_by(EvidenceRow.created_at.desc())
+            ):
+                items = evidence.setdefault(str(e.topic_id), [])
+                if len(items) < EVIDENCE_PER_TOPIC:
+                    items.append(EvidenceItem(id=str(e.id), kind=e.kind, correct=e.correct, note=e.note,
+                                              ts=iso_utc(e.created_at)))
     topics = [
         TopicState(
             topic_id=str(t.id), name=t.name, page_refs=list(t.page_refs or []),
             p_mastery=m.p_mastery if m else P_INIT, n_obs=m.n_obs if m else 0,
-            hypotheses=hyps.get(str(t.id), []),
+            hypotheses=hyps.get(str(t.id), []), evidence=evidence.get(str(t.id), []),
         )
         for t, m in rows
     ]

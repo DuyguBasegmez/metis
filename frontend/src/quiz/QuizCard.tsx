@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, submitQuizAnswers } from '../api/client'
 import { RichText } from '../ask/RichText'
 import { useCamera } from '../canvas/camera'
+import { useMetis } from '../store'
 import { expectFollowUp, useQuizzes, type PlacedQuiz } from './quizzes'
 
 /** A quiz on the canvas: answer, submit, see each answer graded; Metis's comment comes in below. */
@@ -32,6 +33,7 @@ export function QuizCard({ card, left, top, scale }: { card: PlacedQuiz; left: n
         ...(el ? { card: { x: card.anchor.x, y: card.anchor.y, width: el.offsetWidth, height: el.offsetHeight } } : {}),
       })
       update(card.id, (c) => ({ ...c, status: 'graded', results: res.results }))
+      useMetis.getState().bumpLearner()
     } catch (e) {
       const key =
         e instanceof ApiError && e.status === 404 ? 'quiz.expired' : e instanceof ApiError && e.status === 0 ? 'quiz.offline' : 'quiz.failed'

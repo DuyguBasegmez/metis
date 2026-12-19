@@ -22,7 +22,7 @@ function TopRightButtons() {
   const { t } = useTranslation()
   const sidePanel = useMetis((s) => s.sidePanel)
   const unseen = useMetis((s) => s.decisions.length - s.decisionsSeen)
-  const toggle = (panel: 'history' | 'decisions') => useMetis.getState().setSidePanel(sidePanel === panel ? null : panel)
+  const toggle = (panel: 'history' | 'decisions' | 'topics') => useMetis.getState().setSidePanel(sidePanel === panel ? null : panel)
   const placing = useThreads((s) => s.placing)
   return (
     <div className="canvas-actions">
@@ -55,6 +55,13 @@ function TopRightButtons() {
       >
         {t('decisions.button')}
         {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
+      </button>
+      <button
+        className={`canvas-action${sidePanel === 'topics' ? ' active' : ''}`}
+        title={t('topics.button_title')}
+        onClick={() => toggle('topics')}
+      >
+        {t('topics.button')}
       </button>
       {!IS_MOCK && <SignOutButton />}
     </div>
