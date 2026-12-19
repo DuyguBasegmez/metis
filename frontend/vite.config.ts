@@ -1,12 +1,16 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+// `/api` goes to the local backend by default. To develop against the deployed backend:
+//   API_TARGET=https://group7.gdgoncampusyu.com npm run dev
+const target = process.env.API_TARGET ?? 'http://localhost:8000'
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': { target, changeOrigin: true, secure: true },
     },
   },
 })
