@@ -19,8 +19,25 @@ const thinPen = (): Plugin => ({
 })
 
 // https://vite.dev/config/
+// Dev only. Plain .ts modules hold live state: the zustand stores (threads, quizzes, store) and the
+// SSE connection. Hot-swapping one makes a second copy while the open EventSource keeps feeding the
+// old copy, so answers stream into a store the ask box no longer reads (the "drawings arrive, the text
+// does not" bug). A change to a .ts module reloads the page instead; React components (.tsx) keep fast refresh.
+function reloadOnStateModuleChange(): Plugin {
+  return {
+    name: 'metis-reload-on-state-module-change',
+    apply: 'serve',
+    handleHotUpdate({ file, server }) {
+      if (/\/src\/.*\.ts$/.test(file.replace(/\\/g, '/')) && !file.endsWith('.d.ts')) {
+        server.ws.send({ type: 'full-reload' })
+        return []
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), thinPen()],
+  plugins: [react(), thinPen(), reloadOnStateModuleChange()],
   // dev pre-bundles Excalidraw, so the same rewrite has to run there too
   optimizeDeps: { rolldownOptions: { plugins: [thinPen()] } },
   server: {
