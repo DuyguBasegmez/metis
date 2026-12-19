@@ -116,6 +116,9 @@ Every Tutor turn and every trigger decision writes `{ts, trigger, options, chose
 | Page numbers | **1-based** everywhere (API, prompts, UI). PyMuPDF is 0-based; convert at ingestion only |
 | Errors | Non-2xx → `{"error": {"code": "not_found", "message": "..."}}` |
 | Single user | No auth. One canvas scene and one running conversation per document |
+| Turn lock | **One turn at a time per document** (an `asyncio.Lock` per doc). If a turn is running, a proactive event that would start a turn is dropped and logged as a `decision` (`chosen: "dropped_busy"`); a `chat` or `offer_accepted` is queued and runs after the current turn. Otherwise tool_use/tool_result pairs in `messages` interleave and the API rejects the next call |
+| Process | **Uvicorn runs with `--workers 1`.** SSE streams, turn locks and offer state live in process memory; a second worker would receive `/api/chat` for a stream it doesn't hold |
+| Image history | Only the **latest** viewport image is sent to the model. Older images in the history are replaced with the text `[viewport image omitted]` when the request is built; the DB keeps them |
 | Env vars | `ANTHROPIC_API_KEY`, `JEV_API_KEY`, `DATABASE_URL`, `DATA_DIR`, `MODEL` (default `claude-opus-5-5`) |
 
 ### 4.1 Coordinates (the most important rule)
@@ -186,6 +189,8 @@ type MetisEvent = EventContext & (
 );
 ```
 `viewport_png` is sent only with `chat` and `handwriting_block_done`. Other events are small and frequent.
+
+**Offer state** (planned `help_kind` per `offer_id`, I4 cooldown timers and dismiss backoff) is kept in process memory per document, not in the DB. It is lost on restart, which is acceptable.
 
 ### 4.5 Backend → client stream (SSE on `/api/stream`)
 Each message is `event: <name>` + `data: <json>`. Everything belonging to a turn carries its `turn_id`. The frontend queues `ui` commands and **plays them in order**; with `animate: true` (default), elements appear one after another (~150–400 ms each, arrows drawn progressively).
@@ -260,6 +265,18 @@ type QuizResult  = { results: { question_id: string; attempt_id: string; correct
 ```
 The answer key stays server-side. Each graded answer becomes an `evidence` row (I3).
 
+**Topics are created at quiz generation (B):** the quiz tool assigns a topic name to each question and calls `upsert_topic`. No extra LLM call at ingest. Check-my-work and diagnostic evidence reuse an existing topic or upsert one the same way.
+
+### 4.6.1 Learner model API (C provides in `app/learner/`, B calls)
+```python
+upsert_topic(document_id, name, page_refs) -> topic_id
+record_evidence(topic_id, kind: Literal["quiz", "check", "diagnostic"], ref_id, correct: bool, note: str | None) -> evidence_id
+update_mastery(topic_id, correct: bool) -> float          # BKT step, returns new p_mastery
+record_hypotheses(topic_id, hypotheses: list[{text, prob}], evidence_ids) -> list[hypothesis_id]
+learner_summary(document_id) -> LearnerModel
+```
+B never writes the learner-model tables with direct SQL. Until C delivers, B uses an in-memory stub with the same signatures.
+
 ### 4.7 Tool interface
 ```python
 class Tool(Protocol):
@@ -280,6 +297,10 @@ verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> {
 - Plain-text math, parsed with SymPy using implicit multiplication and `^` as power.
 - `parse_expr` uses `eval` internally, so input is character-whitelisted and the verifier runs in a separate process with a 3 s timeout, a memory cap and no network.
 - Equations compare solution sets, so squaring both sides gives `implication_only` (a warning, not an error). Expressions fall back to 10-point numeric checks when `simplify` fails.
+
+**Line positions for check-my-work (B, deterministic):** the backend groups the freedraw elements of `handwriting_block_done` into lines by clustering their bboxes on the y axis and numbers them 1..n top to bottom. The vision prompt asks for a transcription of lines 1..n, so line i's rect is already known and `annotate` targets it directly. No bboxes from the VLM.
+
+**Correcting "I read: …":** done in chat, no separate UI (e.g. "line 3 is x^2 - 4"). The Tutor applies the correction and reruns the Verifier.
 
 ### 4.9 Database (Postgres)
 ```
@@ -370,7 +391,7 @@ FastAPI
  ├─ Verifier worker (subprocess pool, SymPy, timeout)
  └─ decision_log writer
         ▼
-Postgres: documents, pages, canvas_scene, quiz_attempts, topics, mastery, evidence, hypotheses, decision_log
+Postgres: documents, pages, scenes, quiz_attempts, topics, mastery, evidence, hypotheses, decision_log
 Files: PDFs + page PNGs (Docker volume)
 ```
 **Why our own loop on the Messages API:** tools act on live UI state, latency matters, and we need the invariant layer between the model and the effectors. A framework would put that layer out of reach.
@@ -395,7 +416,7 @@ Files: PDFs + page PNGs (Docker volume)
 - Rate limit per IP on `/chat` and `/events` (slowapi or Caddy).
 - Command validation (4.5) and invariants I5–I6.
 - Verifier sandbox (4.8).
-- CORS locked to our domain; HTTPS via Caddy; Postgres not exposed outside the Compose network.
+- Single origin, so no CORS middleware (4.0); HTTPS via Caddy with an HTTP fallback (Section 6); Postgres not exposed outside the Compose network.
 - No uploaded content in logs; the demo DB is wiped before judging.
 
 ---
