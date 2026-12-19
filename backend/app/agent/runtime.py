@@ -15,7 +15,8 @@ from app.agent.tutor import Tutor
 from app.agent.turns import TurnManager
 from app.tools.base import Tool
 from app.tools.canvas import Annotate, Erase, Highlight, PanTo, WriteText
-from app.tools.doc_source import DocumentSource, StubDocumentSource
+from app.ingest.doc_source import PgDocumentSource
+from app.tools.doc_source import DocumentSource
 from app.tools.read import GetPageText, SearchDocument
 
 
@@ -33,7 +34,7 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry) -> list[Tool]:
     ]
 
 
-docs = StubDocumentSource()  # → DB-backed source once C's pages table lands
+docs: DocumentSource = PgDocumentSource()  # pages table (C); StubDocumentSource stays for tests
 checks = CheckRegistry()
 history = ConversationStore()
 decisions = DecisionLog(hub)
