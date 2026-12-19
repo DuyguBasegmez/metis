@@ -85,8 +85,54 @@ Her tur karar günlüğüne çağrılan araçlar, token, maliyet ve kullanılan 
 - **Sabit bir zincir değil.** Model her turda kendi planını kurar: aynı soru farklı bağlamlarda farklı araç yollarıyla çözülür. Sabit adımlar yalnızca güvenilirliğin esneklikten önemli olduğu yerlerde var: `check_handwritten_work`'ün içi (böl → kırp → oku → doğrula) ve tetikleyici kapı.
 - **Öner / doğrula.** LLM okur ve önerir, karar deterministik kodundur: el yazısı satırını model okur, hatanın yerini SymPy bulur; test cevap anahtarları da doğrulayıcıdan geçer.
 - **Framework yok.** Değişmez katmanının model ile tuval arasında, bizim kodumuzda durması gerektiği için döngü kendi yazdığımız ince bir katman.
-- **Tek öğretmen ajan.** Öğrenciyle tek bir ajan konuşur; Jev bir ajan değil, sınıflandırıcıdır. Böylece öğrenci çelişen iki ses duymaz.
 - **Zarif bozulma.** Jev yavaşsa kurallar, harita ya da şekiller okunamazsa tur yine çalışır; LLM anahtarı yoksa açık bir hata gösterilir, sahte cevap verilmez.
+
+### Ajanlar ve model bileşenleri
+
+Öğrenciyle **tek bir ajan** konuşur. Diğer model bileşenleri ajan değildir: her biri tek bir işi yapan, tek çağrılık yardımcılardır. Böylece öğrenci çelişen iki ses duymaz ve her kararın sahibi bellidir.
+
+| Bileşen | Tür | Model | Görevi |
+|---|---|---|---|
+| **Tutor** | Ajan (araç döngüsü) | Claude Sonnet 5.5 | Öğretir: hangi aracı hangi sırayla çağıracağına her turda kendisi karar verir |
+| **Tetikleyici kapı** | Yönlendirici (router) | Jev + kurallar | Her olayda "ne zaman, ne tür yardım?" kararını ~130 ms'de verir |
+| **Görsel okuyucu** | Tek çağrı, araç içinde | Claude | El yazısı satırlarını metne çevirir (`check_handwritten_work` içinde) |
+| **Doğrulayıcı** | Deterministik | SymPy (LLM değil) | Adımlar arası eşdeğerliği kontrol eder; kırmızı işaretin tek dayanağı |
+| **Test notlayıcı** | Tek çağrı | Claude | Kısa cevaplı soruları anahtara göre notlar (çoktan seçmeli ve hesaplamalı sorular kodla) |
+| **Yansıtıcı** | Arka plan, tur sonrası | Claude Haiku 5.5 | Bu öğrencide neyin işe yaradığını kanıtıyla öğretim notuna çevirir |
+
+### Kullanılan tasarım desenleri
+
+**Ajan düzeyinde:**
+
+| Desen | Metis'te nerede |
+|---|---|
+| **Çift süreç (System 1 / System 2)** | Hızlı, ucuz karar modeli (Jev) ve yavaş, derin düşünen ajan (Tutor) |
+| **Yönlendirici iş akışı + otonom ajan** | Kapı sabit bir iş akışı (öngörülebilir olmalı), Tutor serbest bir ajan (esnek olmalı) |
+| **Ajan döngüsü (ReAct)** | Tutor: düşün → araç çağır → sonucu gör → devam et |
+| **Öner / doğrula** | Model okur ve önerir, doğrulayıcı karar verir; test anahtarları da doğrulanır |
+| **Değerlendirici geri bildirimi** | Kural ihlali reddedilir, nedeni modele döner, model kendini düzeltir |
+| **Yansıtma (reflection) ve kalıcı hafıza** | Tur sonrası öz değerlendirme, öğrenciye ait kanıtlı notlar |
+| **Odak + çevresel görüş (bağlam mühendisliği)** | Görünen sayfalar tam, belgenin geri kalanı haritada; ajan gerekeni kendisi çeker |
+
+**Kod düzeyinde:**
+
+| Desen | Metis'te nerede |
+|---|---|
+| **Decorator** | `GuardedTool`: I1, I5 ve komut doğrulayıcı araçları sarar; araçlar kural bilmez |
+| **Command** | Araçlar tuvali değiştirmez, `UICommand` üretir; frontend uygular |
+| **Publish / subscribe** | `StreamHub`: tur olayları SSE ile o belgeyi açık tutan her sekmeye gider |
+| **Ports & adapters (Strategy)** | LLM (Anthropic / OpenRouter / test), belge kaynağı (DB / stub), karar verici (Jev / kurallar) |
+| **Null Object** | `MockTutor`, `UnavailableTutor`: gerçek Tutor'la aynı arayüz, LLM yok |
+| **Anahtar başına kilit** | Belge başına tek tur; sohbetler sıraya girer, proaktif olaylar meşgulken düşer |
+| **Append-only log** | Konuşma geçmişi ve karar günlüğü yalnızca eklenerek büyür (prompt cache bozulmaz) |
+| **Tek doğruluk kaynağı** | Tuvalde ne olduğunu `elements_summary` söyler, konuşma geçmişi değil |
+
+### Bütün belgeye dikkat
+
+Model ekrandaki sayfalara odaklanır ama **bütün belgenin haritası** elindedir: her sayfa için başlıklar, öne çıkan terimler ve şekiller, tek satırda. Harita LLM kullanmadan, sayfa metninden çıkarılır; konuşmanın başında bir kez verilir ve cache'te kalır, yani her soruda neredeyse bedavadır. Böylece 1. sayfadayken sorulan bir soruda Metis cevabın 8. sayfada olduğunu bilir, oraya gider ve ilgili cümleyi vurgular. Bütün PDF'i bağlama doldurmadığımız için 50 sayfalık belgede de hızlı ve ucuzdur.
+
+- 10 sayfalık belge, başka sayfalar hakkında 5 soru: doğru sayfa **5/5**; aynı sonuca araç çağrısı **26 → 13**.
+- "Bu notlar neyi kapsıyor?" sorusu sayfaları tek tek okuyarak 10 çağrı yerine haritadan **0–1 çağrıyla** cevaplanır.
 
 ### Öğrenciye göre öğretim (pedagojik hafıza)
 
@@ -106,7 +152,6 @@ Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun,
 | Hint quality | – | skipped: hook generate_hint missing (B) |
 <!-- EVAL:END -->
 
-Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru sayfa 5/5, araç çağrısı 26 → 13; "bu not neyi kapsıyor?" sorusu 10 çağrı yerine 1 çağrıyla cevaplanıyor.
 
 ## Arayüz
 
