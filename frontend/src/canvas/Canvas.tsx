@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { openAskBox } from '../ask/openAskBox'
 import { useThreads } from '../ask/threads'
 import { EXCALIDRAW_LANG } from '../i18n'
+import { IS_MOCK } from '../config'
 import { useMetis } from '../store'
 import { useCamera } from './camera'
 import { getExcalidrawApi, setExcalidrawApi } from './excalidrawApi'
@@ -21,6 +22,11 @@ function TopRightButtons() {
   const placing = useThreads((s) => s.placing)
   return (
     <div className="canvas-actions">
+      {!IS_MOCK && (
+        <a className="canvas-action" href={window.location.pathname} title={t('app.documents_button_title')}>
+          {t('app.documents_button')}
+        </a>
+      )}
       <button
         className={`canvas-action primary${placing ? ' active' : ''}`}
         title={t('ask.button_title')}

@@ -2,12 +2,13 @@
   "app": {
     "title": "Metis",
     "backend_down": "Sunucuya ulaşılamıyor",
-    "mock_badge": "Deneme modu"
+    "mock_badge": "Deneme modu",
+    "documents_button": "Belgeler",
+    "documents_button_title": "Belge listesine dön"
   },
   "document": {
     "loading": "Belge yükleniyor…",
-    "load_error": "Belge yüklenemedi: {{message}}",
-    "none_selected": "Henüz bir belge açılmadı. Deneme için adrese ?mock ekleyin."
+    "load_error": "Belge yüklenemedi: {{message}}"
   },
   "ask": {
     "button": "Sor",
@@ -57,5 +58,28 @@
   },
   "canvas": {
     "unverified": "doğrulanmadı?"
+  },
+  "picker": {
+    "tagline": "Ders notunu yükle, üzerinde çalış, Metis'e sor.",
+    "upload_title": "PDF yükle",
+    "upload_hint": "Dosyayı buraya sürükle ya da",
+    "upload_choose": "bilgisayarından seç",
+    "upload_limits": "En fazla 20 MB ve 40 sayfa",
+    "uploading": "{{name}} yükleniyor, sayfalar hazırlanıyor…",
+    "documents": "Belgelerin",
+    "empty": "Henüz belge yok. İlk PDF'ini yükle.",
+    "pages_one": "{{count}} sayfa",
+    "pages_other": "{{count}} sayfa",
+    "loading": "Belgeler yükleniyor…",
+    "list_error": "Belgeler alınamadı: {{message}}",
+    "try_mock": "Örnek belgeyle dene",
+    "errors": {
+      "not_pdf": "Bu dosya bir PDF değil.",
+      "too_large": "Dosya çok büyük: en fazla 20 MB ve 40 sayfa olabilir.",
+      "unreadable": "PDF okunamadı. Dosya bozuk ya da şifreli olabilir.",
+      "rate_limited": "Çok fazla yükleme yapıldı, birkaç dakika sonra tekrar dene.",
+      "offline": "Sunucuya ulaşılamıyor.",
+      "other": "Yükleme başarısız: {{message}}"
+    }
   }
 }
