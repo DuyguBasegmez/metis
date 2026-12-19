@@ -1,3 +1,16 @@
+/* Math symbols for the hand font. Excalifont has no √ ≠ ≤ ² ∞ Ω … and the browser fell back to a CJK
+   font with a broken √. This face joins the "Excalifont" family for those characters only
+   (unicode-range), so canvas text keeps the hand font and gets real symbols. DejaVu Sans subset,
+   license in fonts/LICENSE-DejaVu.txt. */
+@font-face {
+  font-family: 'Excalifont';
+  src: url('./fonts/metis-math.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+B2-B3, U+B9, U+394, U+3A9, U+3D1, U+3D5, U+3F5, U+2032-2034, U+2070-2071, U+2074-208E, U+2090-209C, U+2102, U+2115, U+211A-211D, U+2124, U+2126, U+2150-215E, U+2190-2210, U+2213-2311, U+2318-2319, U+231C-2321, U+2324-2328, U+232B-232C, U+2373-2375, U+237A, U+237D, U+2387, U+2394, U+239B-23AE, U+23CE-23CF, U+23E3, U+23E5, U+23E8, U+25A0-25FF, U+27E8-27E9;
+}
+
 html,
 body,
 #root {
