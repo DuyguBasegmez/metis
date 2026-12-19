@@ -7,6 +7,7 @@ text), or MockTutor when MOCK_TUTOR=1 for frontend development.
 from app.agent.checks import CheckRegistry, PgCheckRegistry
 from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
+from app.agent.pg_stores import PgConversationStore, PgDecisionLog
 from app.agent.hub import hub
 from app.agent.invariants import CommandValidator, ElementBudget, VerifiedMistakesOnly, guarded
 from app.agent.llm import AnthropicLLM, llm_configured
@@ -45,8 +46,8 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: Handwriting
 docs = DbDocumentSource()
 checks = PgCheckRegistry()
 blocks = HandwritingBlocks()
-history = ConversationStore()
-decisions = DecisionLog(hub)
+history = PgConversationStore()
+decisions = PgDecisionLog(hub)
 
 if llm_configured():
     tutor = Tutor(AnthropicLLM(), tools=build_tools(docs, checks, blocks), docs=docs, history=history,

@@ -52,6 +52,9 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
   ```
 - [ ] **Learner API kullanımı (B):** check ve quiz sonuçları için `record_evidence(topic_id, kind="check"|"quiz", ref_id=check_id|attempt_id, correct=...)`, ardından `update_mastery(topic_id, correct)`. `record_evidence` mastery'yi kendisi güncellemez.
 
+- [x] **`messages` ve `decision_log` artık Postgres'te** (C yazdı, Duygu'nun isteğiyle; deploy'lar sohbeti ve "Neden?" panelini siliyordu). Yeni dosya `app/agent/pg_stores.py`: `PgConversationStore` ve `PgDecisionLog` senin sınıflarının alt sınıfları, API aynı (sync `append`/`record`). Yazma arka planda; belgenin ilk kullanımında `await load(doc_id)` satırları geri okuyor. Senin dosyalarındaki değişiklik: base sınıflara no-op `async load`, `Tutor.run` başında `await self.history.load(...)`, `/decisions` endpoint'inde `await decisions.load(...)`, `runtime.py`'de iki satır. `messages.content` **json** (jsonb değil, anahtar sırası korunuyor, geçmiş byte byte aynı geliyor). Testler bellekteki sınıflarla DB'siz çalışıyor.
+- [ ] **`quizzes` / `quiz_attempts`:** quiz özelliği henüz yok, tablo da eklenmedi. Quiz'i yazarsan tabloları aynı yöntemle eklersin.
+
 ### Kullanabileceğin hazır şeyler
 - [x] **Agent, B'nin `DbDocumentSource`'unu kullanıyor** (`app/tools/doc_source.py`), `PgDocumentSource`'u değil. Merge sırasında `runtime.py`'de çakıştı; Sude kendi sürümünü korudu, çünkü o sürümde `search_pages` var ve kelimeleri `canvas_words` ile tuval koordinatına çeviriyor. Agent yüklenen PDF'i bu yolla okuyor. `app/ingest/doc_source.py` kullanılmıyordu, C sildi.
 - [x] **`test_chat_api` artık DB istemiyor** (Sude: testler lifespan olmadan çalışıyor). DB'siz 69/69 geçiyor.

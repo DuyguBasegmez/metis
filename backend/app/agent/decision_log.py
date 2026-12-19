@@ -34,6 +34,9 @@ class DecisionLog:
         self.hub.publish(doc_id, DecisionEvent(entry=entry))
         return entry
 
+    async def load(self, doc_id: str) -> None:
+        """No-op here; `PgDecisionLog` reads the document's entries back after a restart."""
+
     def entries(self, doc_id: str) -> list[DecisionLogEntry]:
         return [r.entry for r in self._records[doc_id]]
 
