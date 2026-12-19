@@ -1,0 +1,1413 @@
+{
+  "$defs": {
+    "AnnotateCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "annotate",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "circle",
+            "underline",
+            "box"
+          ],
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/Rect"
+        },
+        "severity": {
+          "enum": [
+            "mistake",
+            "unverified",
+            "note"
+          ],
+          "type": "string"
+        },
+        "mark_id": {
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnnotateNote"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "arrow_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "If set, draw an arrow from the note to the target"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "kind",
+        "target",
+        "severity",
+        "mark_id"
+      ],
+      "title": "AnnotateCommand",
+      "type": "object"
+    },
+    "AnnotateNote": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Point",
+          "description": "Top-left of the note, placed in the margin lane by the backend"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "at"
+      ],
+      "title": "AnnotateNote",
+      "type": "object"
+    },
+    "ChatRequest": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport",
+        "message"
+      ],
+      "title": "ChatRequest",
+      "type": "object"
+    },
+    "DecisionEvent": {
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/DecisionLogEntry"
+        }
+      },
+      "required": [
+        "entry"
+      ],
+      "title": "DecisionEvent",
+      "type": "object"
+    },
+    "DecisionLogEntry": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ts": {
+          "type": "string"
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "options": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "chosen": {
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "rationale": {
+          "default": "",
+          "type": "string"
+        },
+        "tools_called": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "ts",
+        "trigger",
+        "chosen"
+      ],
+      "title": "DecisionLogEntry",
+      "type": "object"
+    },
+    "Document": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "page_count": {
+          "type": "integer"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "pages": {
+          "items": {
+            "$ref": "#/$defs/Page"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "page_count",
+        "created_at",
+        "pages"
+      ],
+      "title": "Document",
+      "type": "object"
+    },
+    "DocumentSummary": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "page_count": {
+          "type": "integer"
+        },
+        "created_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "page_count",
+        "created_at"
+      ],
+      "title": "DocumentSummary",
+      "type": "object"
+    },
+    "DoneEvent": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "turn_id"
+      ],
+      "title": "DoneEvent",
+      "type": "object"
+    },
+    "DrawDiagramCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "draw_diagram",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "mermaid": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "id",
+        "mermaid",
+        "at"
+      ],
+      "title": "DrawDiagramCommand",
+      "type": "object"
+    },
+    "ElementSummary": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "author": {
+          "enum": [
+            "ai",
+            "user"
+          ],
+          "type": "string"
+        },
+        "bbox": {
+          "$ref": "#/$defs/Rect"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "author",
+        "bbox"
+      ],
+      "title": "ElementSummary",
+      "type": "object"
+    },
+    "EraseCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "erase",
+          "type": "string"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "ids"
+      ],
+      "title": "EraseCommand",
+      "type": "object"
+    },
+    "ErrorEvent": {
+      "properties": {
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "message"
+      ],
+      "title": "ErrorEvent",
+      "type": "object"
+    },
+    "EventAccepted": {
+      "properties": {
+        "accepted": {
+          "default": true,
+          "type": "boolean"
+        }
+      },
+      "title": "EventAccepted",
+      "type": "object"
+    },
+    "EventContext": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport"
+      ],
+      "title": "EventContext",
+      "type": "object"
+    },
+    "HandwritingBlockDoneEvent": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        },
+        "type": {
+          "const": "handwriting_block_done",
+          "type": "string"
+        },
+        "element_ids": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "bbox": {
+          "$ref": "#/$defs/Rect"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport",
+        "type",
+        "element_ids",
+        "bbox"
+      ],
+      "title": "HandwritingBlockDoneEvent",
+      "type": "object"
+    },
+    "HighlightCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "highlight",
+          "type": "string"
+        },
+        "ids": {
+          "description": "ids[i] belongs to rects[i]",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rects": {
+          "description": "One rect per text line",
+          "items": {
+            "$ref": "#/$defs/Rect"
+          },
+          "type": "array"
+        },
+        "color": {
+          "default": "hl_yellow",
+          "enum": [
+            "hl_yellow",
+            "hl_green",
+            "hl_pink"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "ids",
+        "rects"
+      ],
+      "title": "HighlightCommand",
+      "type": "object"
+    },
+    "Hypothesis": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "prob": {
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "open",
+            "confirmed",
+            "rejected"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "prob",
+        "status"
+      ],
+      "title": "Hypothesis",
+      "type": "object"
+    },
+    "LearnerModel": {
+      "properties": {
+        "topics": {
+          "items": {
+            "$ref": "#/$defs/TopicState"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "topics"
+      ],
+      "title": "LearnerModel",
+      "type": "object"
+    },
+    "MetisEvent": {
+      "discriminator": {
+        "mapping": {
+          "handwriting_block_done": "#/$defs/HandwritingBlockDoneEvent",
+          "offer_accepted": "#/$defs/OfferAcceptedEvent",
+          "offer_dismissed": "#/$defs/OfferDismissedEvent",
+          "page_dwell": "#/$defs/PageDwellEvent"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/PageDwellEvent"
+        },
+        {
+          "$ref": "#/$defs/HandwritingBlockDoneEvent"
+        },
+        {
+          "$ref": "#/$defs/OfferAcceptedEvent"
+        },
+        {
+          "$ref": "#/$defs/OfferDismissedEvent"
+        }
+      ],
+      "title": "MetisEvent"
+    },
+    "OfferAcceptedEvent": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        },
+        "type": {
+          "const": "offer_accepted",
+          "type": "string"
+        },
+        "offer_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport",
+        "type",
+        "offer_id"
+      ],
+      "title": "OfferAcceptedEvent",
+      "type": "object"
+    },
+    "OfferCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "offer",
+          "type": "string"
+        },
+        "offer_id": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Point"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "offer_id",
+        "id",
+        "text",
+        "at"
+      ],
+      "title": "OfferCommand",
+      "type": "object"
+    },
+    "OfferDismissedEvent": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        },
+        "type": {
+          "const": "offer_dismissed",
+          "type": "string"
+        },
+        "offer_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport",
+        "type",
+        "offer_id"
+      ],
+      "title": "OfferDismissedEvent",
+      "type": "object"
+    },
+    "Page": {
+      "properties": {
+        "n": {
+          "description": "1-based page number",
+          "type": "integer"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "canvas_x": {
+          "type": "number"
+        },
+        "canvas_y": {
+          "type": "number"
+        },
+        "image_url": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "n",
+        "width",
+        "height",
+        "canvas_x",
+        "canvas_y",
+        "image_url"
+      ],
+      "title": "Page",
+      "type": "object"
+    },
+    "PageDwellEvent": {
+      "properties": {
+        "doc_id": {
+          "type": "string"
+        },
+        "visible_pages": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "viewport": {
+          "$ref": "#/$defs/Rect"
+        },
+        "selected_element_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "elements_summary": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ElementSummary"
+          },
+          "type": "array"
+        },
+        "viewport_png": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Base64 PNG without data: prefix, long side <= 1568 px"
+        },
+        "type": {
+          "const": "page_dwell",
+          "type": "string"
+        },
+        "page": {
+          "type": "integer"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "doc_id",
+        "visible_pages",
+        "viewport",
+        "type",
+        "page",
+        "seconds"
+      ],
+      "title": "PageDwellEvent",
+      "type": "object"
+    },
+    "PanToCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "pan_to",
+          "type": "string"
+        },
+        "rect": {
+          "$ref": "#/$defs/Rect"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "rect"
+      ],
+      "title": "PanToCommand",
+      "type": "object"
+    },
+    "Point": {
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "title": "Point",
+      "type": "object"
+    },
+    "Quiz": {
+      "properties": {
+        "quiz_id": {
+          "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/QuizQuestion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "quiz_id",
+        "questions"
+      ],
+      "title": "Quiz",
+      "type": "object"
+    },
+    "QuizAnswer": {
+      "properties": {
+        "question_id": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "answer"
+      ],
+      "title": "QuizAnswer",
+      "type": "object"
+    },
+    "QuizAnswers": {
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/$defs/QuizAnswer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "answers"
+      ],
+      "title": "QuizAnswers",
+      "type": "object"
+    },
+    "QuizCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "quiz",
+          "type": "string"
+        },
+        "quiz": {
+          "$ref": "#/$defs/Quiz"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "quiz"
+      ],
+      "title": "QuizCommand",
+      "type": "object"
+    },
+    "QuizQuestion": {
+      "properties": {
+        "question_id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "multiple_choice",
+            "short_answer"
+          ],
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "choices": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "page_refs": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "question_id",
+        "kind",
+        "prompt"
+      ],
+      "title": "QuizQuestion",
+      "type": "object"
+    },
+    "QuizQuestionResult": {
+      "properties": {
+        "question_id": {
+          "type": "string"
+        },
+        "attempt_id": {
+          "type": "string"
+        },
+        "correct": {
+          "type": "boolean"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "page_refs": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "question_id",
+        "attempt_id",
+        "correct",
+        "feedback"
+      ],
+      "title": "QuizQuestionResult",
+      "type": "object"
+    },
+    "QuizResult": {
+      "properties": {
+        "results": {
+          "items": {
+            "$ref": "#/$defs/QuizQuestionResult"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "results"
+      ],
+      "title": "QuizResult",
+      "type": "object"
+    },
+    "Rect": {
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "title": "Rect",
+      "type": "object"
+    },
+    "Scene": {
+      "properties": {
+        "elements": {
+          "description": "Raw Excalidraw elements; page images not included in files",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "elements"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "TextDeltaEvent": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "turn_id",
+        "text"
+      ],
+      "title": "TextDeltaEvent",
+      "type": "object"
+    },
+    "ToolStatusEvent": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "started",
+            "done",
+            "error"
+          ],
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "turn_id",
+        "tool",
+        "status",
+        "label"
+      ],
+      "title": "ToolStatusEvent",
+      "type": "object"
+    },
+    "TopicState": {
+      "properties": {
+        "topic_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "page_refs": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "p_mastery": {
+          "type": "number"
+        },
+        "n_obs": {
+          "type": "integer"
+        },
+        "hypotheses": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Hypothesis"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "topic_id",
+        "name",
+        "p_mastery",
+        "n_obs"
+      ],
+      "title": "TopicState",
+      "type": "object"
+    },
+    "TurnAccepted": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "turn_id"
+      ],
+      "title": "TurnAccepted",
+      "type": "object"
+    },
+    "TurnStartEvent": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        },
+        "cause": {
+          "enum": [
+            "chat",
+            "proactive",
+            "offer",
+            "quiz"
+          ],
+          "type": "string"
+        },
+        "goal": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "turn_id",
+        "cause"
+      ],
+      "title": "TurnStartEvent",
+      "type": "object"
+    },
+    "UICommand": {
+      "discriminator": {
+        "mapping": {
+          "annotate": "#/$defs/AnnotateCommand",
+          "draw_diagram": "#/$defs/DrawDiagramCommand",
+          "erase": "#/$defs/EraseCommand",
+          "highlight": "#/$defs/HighlightCommand",
+          "offer": "#/$defs/OfferCommand",
+          "pan_to": "#/$defs/PanToCommand",
+          "quiz": "#/$defs/QuizCommand",
+          "write_text": "#/$defs/WriteTextCommand"
+        },
+        "propertyName": "cmd"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/HighlightCommand"
+        },
+        {
+          "$ref": "#/$defs/AnnotateCommand"
+        },
+        {
+          "$ref": "#/$defs/WriteTextCommand"
+        },
+        {
+          "$ref": "#/$defs/DrawDiagramCommand"
+        },
+        {
+          "$ref": "#/$defs/PanToCommand"
+        },
+        {
+          "$ref": "#/$defs/EraseCommand"
+        },
+        {
+          "$ref": "#/$defs/OfferCommand"
+        },
+        {
+          "$ref": "#/$defs/QuizCommand"
+        }
+      ],
+      "title": "UICommand"
+    },
+    "UIEvent": {
+      "properties": {
+        "turn_id": {
+          "type": "string"
+        },
+        "command": {
+          "$ref": "#/$defs/UICommand"
+        }
+      },
+      "required": [
+        "turn_id",
+        "command"
+      ],
+      "title": "UIEvent",
+      "type": "object"
+    },
+    "WriteTextCommand": {
+      "properties": {
+        "command_id": {
+          "type": "string"
+        },
+        "animate": {
+          "default": true,
+          "type": "boolean"
+        },
+        "cmd": {
+          "const": "write_text",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/Point"
+        },
+        "size": {
+          "default": "m",
+          "enum": [
+            "s",
+            "m",
+            "l"
+          ],
+          "type": "string"
+        },
+        "color": {
+          "default": "ink",
+          "enum": [
+            "ink",
+            "red",
+            "orange",
+            "blue",
+            "green",
+            "purple"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "command_id",
+        "cmd",
+        "id",
+        "text",
+        "at"
+      ],
+      "title": "WriteTextCommand",
+      "type": "object"
+    }
+  },
+  "title": "MetisContracts"
+}
