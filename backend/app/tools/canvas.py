@@ -141,7 +141,7 @@ class Highlight:
 
 
 class AnnotateInput(BaseModel):
-    kind: Literal["circle", "underline", "box"]
+    kind: Literal["circle", "underline", "box"] = "circle"
     severity: Literal["mistake", "unverified", "note"] = Field(
         default="note",
         description="note = blue explanation. mistake = red, only for a handwritten line that a check found wrong "

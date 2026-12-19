@@ -54,6 +54,16 @@ class AnthropicLLM:
             self._client = make_client()
         return self._client
 
+    async def complete(self, *, system: str, messages: list[dict], max_tokens: int = 4000) -> Message:
+        """One non-streaming call without tools (vision transcription, hints for the eval)."""
+        return await self.client.messages.create(
+            model=self.model,
+            max_tokens=max_tokens,
+            system=system,
+            messages=messages,
+            output_config={"effort": settings.effort},
+        )
+
     async def stream(self, *, system, tools, messages, on_text, tool_choice=None) -> Message:
         params: dict[str, Any] = dict(
             model=self.model,

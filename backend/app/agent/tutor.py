@@ -219,12 +219,14 @@ class Tutor:
         except ValidationError as e:
             stats.tool_errors += 1
             problems = "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors())
+            log.info("tool %s invalid input: %s", name, problems)
             return _error_result(tool_use_id, f"Invalid input: {problems}")
 
         ctx.tool_status(name, "started", getattr(tool, "status_label", name))
         try:
             result = await tool.run(args, ctx)
         except ToolError as e:
+            log.info("tool %s refused: %s", name, e)
             stats.tool_errors += 1
             ctx.tool_status(name, "error", "Bu adım yapılamadı, yeniden deneniyor")
             return _error_result(tool_use_id, str(e))
