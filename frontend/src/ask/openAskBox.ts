@@ -47,8 +47,9 @@ function recentMarksNear(p: Point, elements: readonly ExcalidrawElement[]): Exca
  *   2. the user's recent marks near `at` (box opens at `at`)
  *   3. nothing (box opens at `at`)
  * `at` defaults to the cursor; without a known cursor it falls back to click-to-place.
+ * `voice`: the box starts listening right away (Cmd/Ctrl+Shift+Space).
  */
-export function openAskBox(at?: Point): void {
+export function openAskBox(at?: Point, voice = false): void {
   const api = getExcalidrawApi()
   if (!api) return
   cancelPendingHandwriting() // marks drawn just before asking belong to the question
@@ -57,14 +58,14 @@ export function openAskBox(at?: Point): void {
   if (selectedIds.length > 0) {
     const selected = elements.filter((el) => selectedIds.includes(el.id))
     const [, minY, maxX] = getCommonBounds(selected)
-    useThreads.getState().create({ x: maxX + SELECTION_GAP, y: minY }, selectedIds)
+    useThreads.getState().create({ x: maxX + SELECTION_GAP, y: minY }, selectedIds, voice)
     return
   }
   const point = at ?? useCamera.getState().pointer
   if (!point) {
-    useThreads.getState().setPlacing(true)
+    useThreads.getState().setPlacing(true, voice)
     return
   }
   const marks = recentMarksNear(point, elements)
-  useThreads.getState().create(point, marks.map((el) => el.id))
+  useThreads.getState().create(point, marks.map((el) => el.id), voice)
 }

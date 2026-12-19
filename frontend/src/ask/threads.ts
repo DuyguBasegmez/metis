@@ -40,11 +40,17 @@ type ThreadsState = {
   /** threads whose chat was sent but whose turn_id isn't known yet, oldest first */
   awaitingTurn: string[]
   placing: boolean
+  /** the box being placed should start listening once placed (Cmd/Ctrl+Shift+Space) */
+  placingVoice: boolean
   focusId: string | null
+  /** a box opened by the voice shortcut: it starts the microphone once, then clears this */
+  voiceId: string | null
 
   load: (docId: string) => void
-  setPlacing: (on: boolean) => void
-  create: (anchor: Point, selection_ids?: string[]) => string
+  setPlacing: (on: boolean, voice?: boolean) => void
+  create: (anchor: Point, selection_ids?: string[], voice?: boolean) => string
+  /** true once for the box opened by the voice shortcut */
+  takeVoice: (id: string) => boolean
   /** a box that starts with Metis's answer (accepted offer, proactive help); doesn't take focus */
   createForAnswer: (anchor: Point) => string
   /** deletes for good (empty boxes, or the delete button in Geçmiş) */
@@ -69,7 +75,9 @@ export const useThreads = create<ThreadsState>((set) => ({
   turnToThread: {},
   awaitingTurn: [],
   placing: false,
+  placingVoice: false,
   focusId: null,
+  voiceId: null,
 
   load: (docId) => {
     const raw = localStorage.getItem(storageKey(docId))
@@ -81,15 +89,23 @@ export const useThreads = create<ThreadsState>((set) => ({
     set({ docId, threads, order: saved?.order ?? [], loose: saved?.loose ?? [] })
   },
 
-  setPlacing: (placing) => set({ placing }),
+  setPlacing: (placing, voice = false) => set({ placing, placingVoice: placing && voice }),
 
-  create: (anchor, selection_ids = []) => {
+  takeVoice: (id) => {
+    if (useThreads.getState().voiceId !== id) return false
+    set({ voiceId: null })
+    return true
+  },
+
+  create: (anchor, selection_ids = [], voice = false) => {
     const id = newId()
     set((s) => ({
       threads: { ...s.threads, [id]: { id, anchor, collapsed: false, created_at: Date.now(), selection_ids, messages: [] } },
       order: [...s.order, id],
       placing: false,
+      placingVoice: false,
       focusId: id,
+      voiceId: voice ? id : s.voiceId,
     }))
     return id
   },

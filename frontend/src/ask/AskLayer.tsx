@@ -5,6 +5,7 @@ import { useMetis } from '../store'
 import { AskBox } from './AskBox'
 import { returnHome } from './follow'
 import { openAskBox } from './openAskBox'
+import { speechSupported } from './speech'
 import { useThreads } from './threads'
 
 function isTyping(target: EventTarget | null): boolean {
@@ -28,11 +29,14 @@ export function AskLayer() {
         useThreads.getState().setPlacing(false)
         return
       }
-      // Shift+Space; plain Space stays Excalidraw's pan key
-      if (e.key !== ' ' || !e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return
+      // Shift+Space asks in writing, Cmd+Shift+Space (Ctrl on Windows/Linux) by voice;
+      // plain Space stays Excalidraw's pan key
+      if (e.key !== ' ' || !e.shiftKey || e.altKey || isTyping(e.target)) return
+      const voiceKey = e.metaKey || e.ctrlKey
+      if (e.metaKey && e.ctrlKey) return
       e.preventDefault()
       e.stopPropagation()
-      openAskBox()
+      openAskBox(undefined, voiceKey && speechSupported)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
@@ -42,7 +46,7 @@ export function AskLayer() {
   // mid-click, the canvas receives the pointerup, steals focus and the empty box closes.
   function place(e: MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect()
-    openAskBox(paneToScene({ x: e.clientX - rect.left, y: e.clientY - rect.top }, cam))
+    openAskBox(paneToScene({ x: e.clientX - rect.left, y: e.clientY - rect.top }, cam), useThreads.getState().placingVoice)
   }
 
   return (
