@@ -68,6 +68,8 @@ async def _layout_at(docs: DocumentSource, ctx: TurnCtx, r: Rect) -> PageLayout:
     """The page whose vertical range is nearest to the centre of `r`."""
     cy = r.y + r.height / 2
     layouts = await docs.layouts(ctx.doc_id)
+    if not layouts:
+        raise ToolError("This document has no pages yet.")
     return min(layouts, key=lambda lay: 0 if lay.canvas_y <= cy <= lay.canvas_y + lay.height
                else min(abs(cy - lay.canvas_y), abs(cy - lay.canvas_y - lay.height)))
 
@@ -139,7 +141,7 @@ class Highlight:
 
 
 class AnnotateInput(BaseModel):
-    kind: Literal["circle", "underline", "box"]
+    kind: Literal["circle", "underline", "box"] = "circle"
     severity: Literal["mistake", "unverified", "note"] = Field(
         default="note",
         description="note = blue explanation. mistake = red, only for a handwritten line that a check found wrong "

@@ -189,3 +189,24 @@ async def test_context_tells_model_the_page_count():
     turns.start(DOC, "chat", request=chat())
     await turns.drain()
     assert '"document_pages": 3' in llm.requests[0]["messages"][0]["content"][1]["text"]
+
+
+class _Unreachable:
+    model = "fake"
+
+    async def stream(self, **kw):
+        import anthropic
+        import httpx2
+
+        raise anthropic.APIConnectionError(request=httpx2.Request("POST", "https://example.invalid"))
+
+
+async def test_unreachable_llm_gives_clear_turkish_error():
+    hub, turns, history, decisions = setup(_Unreachable())
+    async with hub.subscribe(DOC) as q:
+        turns.start(DOC, "chat", request=chat())
+        await turns.drain()
+        events = drain(q)
+    err = [d for n, d in events if n == "error"]
+    assert err and "ulaşılamıyor" in err[0]["message"]
+    assert decisions.records(DOC)[0].payload["model_calls"] == 0  # the turn is still logged

@@ -14,7 +14,8 @@ def test_anchor_found_case_and_punctuation_insensitive_in_canvas_coords():
     assert m is not None and m.occurrences == 2  # heading + body
     r = m.rects[0]
     word = next(w for w in L[1].words if w.text == "characteristic")
-    assert r.x == word.x0 and r.y == L[1].canvas_y + word.y0  # page → canvas offset applied
+    assert r.x == word.x0 and r.y == word.y0
+    assert L[1].canvas_y < r.y < L[1].canvas_y + L[1].height  # canvas coordinates, on page 2
 
 
 def test_anchor_spanning_two_lines_gives_one_rect_per_line():

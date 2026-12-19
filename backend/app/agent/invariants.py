@@ -159,7 +159,10 @@ class CommandValidator(Guard):
     async def after(self, result, ctx):
         if not result.ui_commands:
             return result
-        ext = geo.canvas_extents(await self.docs.layouts(ctx.doc_id))
+        layouts = await self.docs.layouts(ctx.doc_id)
+        if not layouts:
+            raise ToolError("This document has no pages yet, so nothing can be drawn on it.")
+        ext = geo.canvas_extents(layouts)
         for cmd in result.ui_commands:
             if cmd.root.cmd == "highlight" and len(cmd.root.ids) != len(cmd.root.rects):
                 raise ToolError("internal: highlight ids and rects differ in length")

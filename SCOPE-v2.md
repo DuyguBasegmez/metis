@@ -301,7 +301,7 @@ verify_steps(lines: list[str], kind: Literal["expr", "equation"], problem: str |
 ```
 - **Line numbers are 1-based everywhere.** `i` is the line a step **arrives at**: `i = k ≥ 2` is line k-1 → line k, and the red mark goes on line `i`. `first_error_line` is the first `i` with `not_equivalent`.
 - **`problem`** (optional): the exercise text, which B takes from the page. When given, `i = 1` checks problem → line 1, so a wrongly copied problem is caught. Without it, line 1 is not checked. (The planned demo mistake is still after line 1.)
-- **Unparsed line k:** the steps into and out of k are `unparsed`, and line k+1 is compared with the last line that parsed.
+- **Unparsed line k:** the step into k is `unparsed`. Line k+1 is compared with the last line that parsed: that step may be `equivalent` or `implication_only`, but never `not_equivalent` (a wrong result there becomes `unparsed`), so a skipped line can never cause a red mark.
 - **After an error**, later lines are compared with the erroneous line, so only the line that made the mistake is red.
 - Plain-text math, parsed with SymPy using implicit multiplication and `^` as power.
 - `parse_expr` uses `eval` internally, so input is character-whitelisted and the verifier runs in a separate process with a 3 s timeout, a memory cap and no network.

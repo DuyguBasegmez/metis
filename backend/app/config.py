@@ -12,7 +12,10 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://metis:metis@localhost:5432/metis"
     data_dir: str = "./data"
     model: str = "claude-opus-5-5"  # on OpenRouter: anthropic/claude-opus-5.5, anthropic/claude-haiku-5.5
-    effort: str = "medium"  # output_config.effort: low | medium | high | xhigh | max
+    effort: str = "medium"
+    # Frontend development only: without an LLM key, replay the SCOPE 4.5 example turn instead of
+    # returning "AI unavailable". Never set on the server: canned AI answers cost points.
+    mock_tutor: bool = False  # output_config.effort: low | medium | high | xhigh | max
 
 
 settings = Settings()

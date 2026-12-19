@@ -36,6 +36,13 @@ log = logging.getLogger(__name__)
 Cause = Literal["chat", "proactive", "offer", "quiz"]
 
 
+class TurnError(Exception):
+    """A failure whose message is safe and useful to show the student (Turkish)."""
+
+
+GENERIC_ERROR = "Metis bu adımda bir hatayla karşılaştı. Lütfen tekrar dene."
+
+
 def now_iso() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -127,11 +134,13 @@ class TurnManager:
             self.hub.publish(ctx.doc_id, TurnStartEvent(turn_id=ctx.turn_id, cause=ctx.cause, goal=ctx.goal))
             try:
                 await self.tutor.run(ctx)
+            except TurnError as e:
+                log.warning("turn %s: %s", ctx.turn_id, e)
+                self.hub.publish(ctx.doc_id, ErrorEvent(turn_id=ctx.turn_id, message=str(e)))
+                return
             except Exception:
                 log.exception("turn %s failed", ctx.turn_id)
-                self.hub.publish(
-                    ctx.doc_id, ErrorEvent(turn_id=ctx.turn_id, message="Metis hit an error in this turn.")
-                )
+                self.hub.publish(ctx.doc_id, ErrorEvent(turn_id=ctx.turn_id, message=GENERIC_ERROR))
                 return
             self.hub.publish(ctx.doc_id, DoneEvent(turn_id=ctx.turn_id))
 
