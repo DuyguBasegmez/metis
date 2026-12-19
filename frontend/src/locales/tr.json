@@ -56,7 +56,14 @@
     "save_now": "Şimdi kaydet",
     "last_saved": "Son kayıt: {{time}}",
     "never_saved": "Henüz kaydedilmedi",
-    "last_request": "Son gönderilen istek"
+    "last_request": "Son gönderilen istek",
+    "reset_title": "Bu belge için Metis'in belleği",
+    "reset": "Belleği sıfırla",
+    "resetting": "Sıfırlanıyor…",
+    "reset_drawings": "Metis'in çizimlerini de sil",
+    "reset_confirm": "Metis bu belgeyle ilgili her şeyi unutacak: sohbet geçmişi, kararlar, öğrenci modeli, testler ve kontroller. PDF ve senin notların kalır. Devam edilsin mi?",
+    "reset_busy": "Metis hâlâ cevap yazıyor. Bitince tekrar dene.",
+    "reset_failed": "Sıfırlanamadı. Sunucuya ulaşılabildiğini kontrol et."
   },
   "canvas": {
     "unverified": "doğrulanmadı?"
