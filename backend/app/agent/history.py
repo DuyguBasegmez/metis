@@ -14,6 +14,9 @@ class ConversationStore:
     def __init__(self) -> None:
         self._messages: dict[str, list[dict]] = defaultdict(list)
 
+    async def load(self, doc_id: str) -> None:
+        """No-op here; `PgConversationStore` reads the document's history back after a restart."""
+
     def messages(self, doc_id: str) -> list[dict]:
         """A deep copy: callers may extend it for a request but cannot mutate stored history."""
         return copy.deepcopy(self._messages[doc_id])

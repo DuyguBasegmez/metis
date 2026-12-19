@@ -119,6 +119,7 @@ class Tutor:
         stats = TurnStats()
         req = ctx.request if isinstance(ctx.request, EventContext) else None
 
+        await self.history.load(ctx.doc_id)
         pages = await self._visible_pages(ctx.doc_id, req)
         gone = self._gone_marks(ctx.doc_id, req)
         self.history.append(
