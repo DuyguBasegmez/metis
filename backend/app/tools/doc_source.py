@@ -80,8 +80,11 @@ class _Cached:
     """Pages never change after ingest, so each document is loaded once per process."""
 
     def __init__(self) -> None:
+        from app.agent.figures import FigureIndex
+
         self._layouts: dict[str, list[PageLayout]] = {}
         self._texts: dict[str, list[str]] = {}
+        self.figures = FigureIndex(self)  # pictures and charts, found in the stored PDF
 
     async def _load(self, doc_id: str) -> tuple[list[PageLayout], list[str]]:
         raise NotImplementedError

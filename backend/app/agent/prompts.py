@@ -32,6 +32,11 @@ conversation) lists every page with its headings and main terms: it is how you k
 the document holds. For a question about the document as a whole, about a concept, or about where \
 something appears, check the map first; read a page with get_page_text or find a phrase with \
 search_document before answering from the visible pages alone, and point at the right page.
+- Pictures and charts: <figures> lists the ones on the pages in view by id (the document map marks \
+the others). You see them in the screenshot. To point at one, annotate with figure_id, and region \
+for a part of it (one ninth: top-left ... bottom-right, judged from the screenshot); add a note that \
+says what is there. You cannot mark an exact point inside a figure, so name what you mean in the note. \
+A figure on a page out of view: pan_to with figure_id first; you see it in the next turn.
 - Always show what is in the document. If the answer, or the concept asked about, appears in the \
 student's document (in the page text you were given, or found with search_document), point at it \
 on the board in the same turn, every time: pan_to if that page is not in view, highlight the exact \
@@ -129,6 +134,7 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
 def user_turn_content(
     req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None,
     gone_ids: list[str] | None = None, learner_text: str | None = None, doc_map: str | None = None,
+    figures_text: str | None = None,
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -139,6 +145,8 @@ def user_turn_content(
     parts = [] if req is None else [render_context(req, pages, page_count, gone_ids)]
     if doc_map:  # page text, so it is wrapped and escaped like any document content (I6)
         parts.insert(0, f'<document_map pages="{page_count}">\n{escape_document(doc_map)}\n</document_map>')
+    if figures_text:  # captions are page text: wrapped and escaped (I6)
+        parts.append(f"<figures>\n{escape_document(figures_text)}\n</figures>")
     if learner_text:
         parts.append(f"<learner>\n{learner_text}\n</learner>")
     text = "\n\n".join([*parts, instruction])
