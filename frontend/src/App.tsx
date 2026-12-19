@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getDecisions, getDocument, getHealth } from './api/client'
+import { AuthScreen } from './auth/AuthScreen'
+import { useAuth } from './auth/session'
 import { AskLayer } from './ask/AskLayer'
 import { useThreads } from './ask/threads'
 import { Canvas } from './canvas/Canvas'
@@ -20,7 +22,38 @@ import { startProactive } from './proactive/watchers'
 // React StrictMode runs effects twice in dev; the document must only be opened once.
 let documentRequested = false
 
+/** Nothing but the mock mode works without an account: sign in first, then the picker or a document. */
 export default function App() {
+  const { t } = useTranslation()
+  const status = useAuth((s) => s.status)
+
+  useEffect(() => {
+    if (!IS_MOCK) useAuth.getState().check()
+  }, [])
+
+  if (IS_MOCK) return <Workspace />
+  if (status === 'checking') {
+    return (
+      <div className="auth-checking">
+        <span className="spinner" aria-hidden />
+      </div>
+    )
+  }
+  if (status === 'error') {
+    return (
+      <div className="auth-checking">
+        <p className="picker-error">{t('app.backend_down')}</p>
+        <button className="link-button" onClick={() => window.location.reload()}>
+          {t('auth.retry')}
+        </button>
+      </div>
+    )
+  }
+  if (status === 'signed_out') return <AuthScreen />
+  return <Workspace />
+}
+
+function Workspace() {
   const { t } = useTranslation()
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const docStatus = useMetis((s) => s.docStatus)

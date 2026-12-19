@@ -19,6 +19,19 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
+## Hesaplar: giriş / kayıt (C, branch `c/auth`) ⚠ herkesi etkiler
+
+- [ ] **Artık her API çağrısı oturum istiyor.** `health`, `eval` ve `auth/*` dışındaki tüm route'lar `metis_session` çerezi olmadan **401** döner. Bir belge (path, query ya da body'deki `doc_id`) çağıranın değilse **404** döner. Uygulama, ilk girişten sonra belgeyi sahibine bağlar.
+- [ ] **Endpoint'ler:** `POST /api/auth/signup`, `POST /api/auth/login` (`AuthRequest {email, password}` → `User {id, email}` + çerez), `POST /api/auth/logout` (204), `GET /api/auth/me` (`User` ya da 401). Hatalar: 401 yanlış bilgi (hesap var mı yok mu belli etmez), 409 e-posta kayıtlı, 422 kural dışı (e-posta, şifre 8–128), 429 rate limit (login 10/dk, signup 5/10 dk).
+- [ ] **Güvenlik:** argon2id şifre hash'i; çerez HttpOnly + Secure + SameSite=Lax, 7 gün; DB'de token değil sha256 özeti; her girişte yeni token; logout sunucuda oturumu siler; başka siteden gelen POST/PUT/DELETE 403 (`app/csrf.py`); sayfa PNG'leri `Cache-Control: private`.
+- [ ] **B (Sude), contract:** `contracts/models.py`'ye `AuthRequest` ve `User` eklendi (C yazdı, Duygu'nun isteğiyle), `npm run gen:contracts` ile `contracts.ts` güncellendi (sadece ekleme). `chat`, `events`, `stream`, `decisions` route'larına `current_user` + `DocAccess.require` eklendi. **Testler:** `conftest.py` her teste otomatik olarak giriş yapmış bir kullanıcı ve "her belgeye erişim" veriyor; gerçek kontrolü isteyen test `@pytest.mark.real_auth` kullanır. Yeni route yazarsan `doc_id` için `access.require(user, doc_id)` çağırmayı unutma.
+- [ ] **A, frontend:** Açılışta `GET /api/auth/me`; oturum yoksa `AuthScreen` (giriş/kayıt sekmeleri). Eski `App` içeriği `Workspace` adıyla aynı kaldı. Herhangi bir 401'de giriş ekranı açılır ve stream kapanır; tekrar girişte sayfa yenilenir. Çıkış butonu belge listesinin sağ üstünde. Mock modu (`?mock`) etkilenmez.
+- [ ] **Yerel geliştirme:** Vite proxy `Origin`'i siliyor (yoksa same-origin kontrolü takılır). Çerez `Secure`; Chrome ve Firefox localhost'ta kabul ediyor, Safari'de sorun olursa backend'i `COOKIE_SECURE=false` ile çalıştır. Sunucuda bu ayar **asla** değiştirilmez.
+- [ ] **Deploy sonrası:** Eski belgelerin sahibi yok, kimseye görünmezler (açılışta `owner_id` sütunu otomatik ekleniyor). Jüri öncesi DB temizliği zaten planlı.
+- Test: `uv run pytest` (DB'siz, 89 test). Uçtan uca 8 test gerçek Postgres ister: `createdb metis_test && TEST_DATABASE_URL=postgresql+psycopg://$USER@localhost/metis_test uv run pytest tests/test_auth_db.py`.
+
+---
+
 ## B (Sude): agent core
 
 ### Contract farkları (C tarafı kararlaştırdı, B'nin onayı gerekiyor)

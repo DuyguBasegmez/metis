@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, listDocuments, uploadDocument } from '../api/client'
+import { useAuth } from '../auth/session'
 import type { DocumentSummary } from '../contracts'
 
 // Start screen when no document is open: upload a PDF or pick an earlier one.
@@ -30,6 +31,8 @@ export function DocumentPicker() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const user = useAuth((s) => s.user)
+  const [signingOut, setSigningOut] = useState(false)
 
   useEffect(() => {
     listDocuments()
@@ -59,7 +62,24 @@ export function DocumentPicker() {
   return (
     <div className="picker">
       <header className="picker-header">
-        <h1>{t('app.title')}</h1>
+        <div className="picker-header-row">
+          <h1>{t('app.title')}</h1>
+          {user && (
+            <div className="account">
+              <span className="muted small">{user.email}</span>
+              <button
+                className="link-button"
+                disabled={signingOut}
+                onClick={() => {
+                  setSigningOut(true)
+                  useAuth.getState().signOut()
+                }}
+              >
+                {t('auth.signout')}
+              </button>
+            </div>
+          )}
+        </div>
         <p>{t('picker.tagline')}</p>
       </header>
 

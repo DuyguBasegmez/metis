@@ -1,6 +1,8 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
-import type { ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted } from '../contracts'
+import type {
+  AuthRequest, ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted, User,
+} from '../contracts'
 import { IS_MOCK } from '../config'
 
 /** A failed API call. `status` is the HTTP status, 0 when the server could not be reached. */
@@ -12,13 +14,22 @@ export class ApiError extends Error {
   }
 }
 
+let onUnauthorized: (() => void) | null = null
+
+/** Called when an API call answers 401 (session missing or expired), except for the auth calls themselves. */
+export function setUnauthorizedHandler(handler: () => void): void {
+  onUnauthorized = handler
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response
   try {
-    res = await fetch(url, init)
+    // Same origin: the HttpOnly session cookie goes along by itself.
+    res = await fetch(url, { credentials: 'same-origin', ...init })
   } catch (e) {
     throw new ApiError(0, (e as Error).message)
   }
+  if (res.status === 401 && !url.startsWith('/api/auth/')) onUnauthorized?.()
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
     try {
@@ -29,7 +40,36 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     }
     throw new ApiError(res.status, message)
   }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
+}
+
+const jsonPost = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+/** The signed-in user, or null when there is no valid session. */
+export async function getMe(): Promise<User | null> {
+  try {
+    return await request<User>('/api/auth/me')
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) return null
+    throw e
+  }
+}
+
+export function signUp(body: AuthRequest): Promise<User> {
+  return request('/api/auth/signup', jsonPost(body))
+}
+
+export function signIn(body: AuthRequest): Promise<User> {
+  return request('/api/auth/login', jsonPost(body))
+}
+
+export function signOut(): Promise<void> {
+  return request('/api/auth/logout', { method: 'POST' })
 }
 
 export function getHealth(): Promise<{ ok: boolean }> {

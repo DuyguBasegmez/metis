@@ -91,6 +91,25 @@
       "title": "AnnotateNote",
       "type": "object"
     },
+    "AuthRequest": {
+      "description": "POST /api/auth/signup and /api/auth/login. Rules (checked by the server): email up to 254\nchars, password 8-128 chars.",
+      "properties": {
+        "email": {
+          "maxLength": 254,
+          "type": "string"
+        },
+        "password": {
+          "maxLength": 128,
+          "type": "string"
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ],
+      "title": "AuthRequest",
+      "type": "object"
+    },
     "ChatRequest": {
       "properties": {
         "doc_id": {
@@ -1364,6 +1383,23 @@
         "command"
       ],
       "title": "UIEvent",
+      "type": "object"
+    },
+    "User": {
+      "description": "The signed-in user: GET /api/auth/me, and the answer to signup/login.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email"
+      ],
+      "title": "User",
       "type": "object"
     },
     "WriteTextCommand": {

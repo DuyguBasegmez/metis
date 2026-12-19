@@ -5,7 +5,7 @@ import type { Document } from '../contracts'
 import { pageElementId } from './elementTags'
 
 async function toDataURL(url: string): Promise<DataURL> {
-  const res = await fetch(url)
+  const res = await fetch(url, { credentials: 'same-origin' })
   if (!res.ok) throw new Error(`page image ${url}: ${res.status}`)
   const blob = await res.blob()
   return new Promise((resolve, reject) => {

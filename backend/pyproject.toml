@@ -5,6 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.12"
 dependencies = [
     "anthropic>=2.23.0",
+    "argon2-cffi>=23.1",
     "fastapi[standard]>=0.168.3",
     "psycopg[binary]>=3.3.10",
     "pydantic-settings>=2.16.4",
@@ -27,3 +28,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["real_auth: run without the signed-in test user (needs TEST_DATABASE_URL)"]

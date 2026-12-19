@@ -18,3 +18,9 @@ export function connectStream(docId: string): void {
   }
   // EventSource reconnects by itself; nothing else to do on error.
 }
+
+/** Stops the stream (signed out or session expired), so it does not keep retrying with a 401. */
+export function disconnectStream(): void {
+  source?.close()
+  source = null
+}

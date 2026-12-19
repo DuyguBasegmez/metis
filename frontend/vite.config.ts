@@ -10,7 +10,14 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': { target, changeOrigin: true, secure: true },
+      '/api': {
+        target,
+        changeOrigin: true,
+        secure: true,
+        // changeOrigin rewrites Host to the target, so the browser's Origin (localhost) would fail the
+        // backend's same-origin check. The dev proxy is local, so drop Origin here; production is unaffected.
+        configure: (proxy) => proxy.on('proxyReq', (req) => req.removeHeader('origin')),
+      },
     },
   },
 })

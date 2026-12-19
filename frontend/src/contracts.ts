@@ -72,6 +72,17 @@ export interface Point {
   y: number;
 }
 /**
+ * POST /api/auth/signup and /api/auth/login. Rules (checked by the server): email up to 254
+ * chars, password 8-128 chars.
+ *
+ * This interface was referenced by `MetisContracts`'s JSON-Schema
+ * via the `definition` "AuthRequest".
+ */
+export interface AuthRequest {
+  email: string;
+  password: string;
+}
+/**
  * This interface was referenced by `MetisContracts`'s JSON-Schema
  * via the `definition` "ChatRequest".
  */
@@ -498,4 +509,14 @@ export interface WriteTextCommand {
 export interface UIEvent {
   turn_id: string;
   command: UICommand;
+}
+/**
+ * The signed-in user: GET /api/auth/me, and the answer to signup/login.
+ *
+ * This interface was referenced by `MetisContracts`'s JSON-Schema
+ * via the `definition` "User".
+ */
+export interface User {
+  id: string;
+  email: string;
 }

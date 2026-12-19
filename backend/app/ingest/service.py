@@ -78,7 +78,9 @@ async def _render(src: Path, pages_dir: Path) -> dict:
         raise IngestError(422, "Could not read this PDF")
 
 
-async def ingest_pdf(session: AsyncSession, data: bytes, filename: str, content_type: str | None) -> DocumentRow:
+async def ingest_pdf(
+    session: AsyncSession, data: bytes, filename: str, content_type: str | None, owner_id: str
+) -> DocumentRow:
     check_pdf_bytes(data, content_type)
     doc_id = str(uuid.uuid4())
     base = doc_dir(doc_id)
@@ -97,7 +99,7 @@ async def ingest_pdf(session: AsyncSession, data: bytes, filename: str, content_
         pages = result["pages"]
         ys = layout([p["height"] for p in pages])
 
-        doc = DocumentRow(id=doc_id, title=title[:300], filename=safe_name, page_count=len(pages))
+        doc = DocumentRow(id=doc_id, title=title[:300], filename=safe_name, page_count=len(pages), owner_id=owner_id)
         session.add(doc)
         await session.flush()  # documents row must exist before pages (FK)
         for p, y in zip(pages, ys):

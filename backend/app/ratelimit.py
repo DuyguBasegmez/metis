@@ -20,6 +20,8 @@ LIMITS: list[tuple[str, str, int, float]] = [
     ("POST", "/api/events", 120, 60.0),
     ("POST", "/api/documents", 10, 600.0),
     ("POST", "/api/quizzes", 60, 60.0),
+    ("POST", "/api/auth/login", 10, 60.0),
+    ("POST", "/api/auth/signup", 5, 600.0),
 ]
 
 
