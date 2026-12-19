@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { Point, Quiz, QuizQuestionResult } from '../contracts'
+import type { Point } from '../contracts'
+import { claimQuizTurn, updateFollowUp } from '../quiz/quizzes'
 import { proactiveAnchor } from '../proactive/watchers'
 
 // An ask box on the canvas = a thread: the user's questions and Metis's typed answers,
@@ -12,17 +13,6 @@ export type Message = {
   turn_id?: string
   status?: 'waiting' | 'streaming' | 'done' | 'error'
   tool_label?: string
-  /** a quiz Metis made in this turn, answered inside the box */
-  quiz?: QuizCard
-}
-
-export type QuizCard = {
-  quiz: Quiz
-  /** question_id → the student's answer (for multiple choice: the choice text) */
-  answers: Record<string, string>
-  status: 'open' | 'sending' | 'graded' | 'error'
-  results?: QuizQuestionResult[]
-  error?: string
 }
 
 export type Thread = {
@@ -212,63 +202,27 @@ export function markDrew(turn_id: string) {
   drewOnBoard.add(turn_id)
 }
 
-// ---- quizzes: the card lives in the box of the turn that made it
-
-/** Threads whose quiz was just submitted: the backend may follow up with a turn (cause "quiz"). */
-const awaitingQuiz: string[] = []
-
-export function updateQuiz(threadId: string, messageId: string, fn: (q: QuizCard) => QuizCard) {
-  useThreads.setState((s) => {
-    const t = s.threads[threadId]
-    if (!t) return {}
-    const messages = t.messages.map((m) => (m.id === messageId && m.quiz ? { ...m, quiz: fn(m.quiz) } : m))
-    return { threads: { ...s.threads, [threadId]: { ...t, messages } } }
-  })
+/** A quiz card went on the board in this turn: it counts as board content (no fallback box). */
+export function markQuizPlaced(turn_id: string) {
+  drewOnBoard.add(turn_id)
 }
 
-export function expectQuizFollowUp(threadId: string) {
-  awaitingQuiz.length = 0 // only the latest submission gets the follow-up
-  awaitingQuiz.push(threadId)
+/** Where a turn's board content belongs, when it has no box (offer / proactive turns). */
+export function turnAnchor(turn_id: string): Point | null {
+  return fallbackAnchor.get(turn_id) ?? null
 }
 
-/** A quiz arrived in a turn. Chat turns already have a box; other turns get one (a quiz needs a card). */
-export function onQuiz(turn_id: string, quiz: Quiz, fallback: () => Point) {
-  const card: QuizCard = { quiz, answers: {}, status: 'open' }
+/** The box a turn streams into, if any. */
+export function threadOfTurn(turn_id: string) {
   const s = useThreads.getState()
-  if (!s.turnToThread[turn_id]) {
-    const at = fallbackAnchor.get(turn_id) ?? proactiveAnchor() ?? fallback()
-    fallbackAnchor.delete(turn_id)
-    drewOnBoard.add(turn_id)
-    const loose = s.loose.find((l) => l.turn_id === turn_id)
-    const threadId = s.createForAnswer(at)
-    useThreads.setState((st) => {
-      const t = st.threads[threadId]
-      const message = loose ? loose.message : { ...t.messages[0], turn_id, status: 'streaming' as const }
-      return {
-        threads: { ...st.threads, [threadId]: { ...t, messages: [message] } },
-        turnToThread: { ...st.turnToThread, [turn_id]: threadId },
-        loose: st.loose.filter((l) => l.turn_id !== turn_id),
-      }
-    })
-  }
-  updateTurnMessage(turn_id, (m) => ({ ...m, quiz: card }))
+  const id = s.turnToThread[turn_id]
+  return id ? s.threads[id] : undefined
 }
 
 export function onTurnStart(turn_id: string, cause: string) {
   const s = useThreads.getState()
-  if (cause === 'quiz' && !s.turnToThread[turn_id] && awaitingQuiz.length > 0) {
-    // feedback on a submitted quiz: below the card, in the same box
-    const threadId = awaitingQuiz.shift()!
-    const t = s.threads[threadId]
-    if (t) {
-      const message: Message = { id: newId(), role: 'assistant', text: '', turn_id, status: 'streaming' }
-      useThreads.setState((st) => ({
-        threads: { ...st.threads, [threadId]: { ...t, archived: false, collapsed: false, messages: [...t.messages, message] } },
-        turnToThread: { ...st.turnToThread, [turn_id]: threadId },
-      }))
-      return
-    }
-  }
+  // Metis's comment on a graded quiz goes on the quiz card itself
+  if (cause === 'quiz' && !s.turnToThread[turn_id] && claimQuizTurn(turn_id)) return
   if (cause === 'chat' && !s.turnToThread[turn_id] && s.awaitingTurn.length > 0) {
     // the stream can announce the turn before POST /api/chat returns its id; chats run in order
     s.bindTurn(s.awaitingTurn[0], turn_id)
@@ -295,19 +249,23 @@ export function onTurnStart(turn_id: string, cause: string) {
 // glued together ("…ne olur?Tanımı…").
 const breakAfterTool = new Set<string>()
 
-export const onTextDelta = (turn_id: string, text: string) =>
+export const onTextDelta = (turn_id: string, text: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, text: f.text + text, status: 'streaming' }))) return
   updateTurnMessage(turn_id, (m) => {
     let add = text
     if (breakAfterTool.delete(turn_id) && m.text.trim() && !/\n\s*$/.test(m.text)) add = '\n\n' + text.trimStart()
     return { ...m, text: m.text + add, status: 'streaming' }
   })
+}
 
 export const onToolStatus = (turn_id: string, label: string, status: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, tool_label: status === 'done' ? undefined : label }))) return
   if (status === 'started') breakAfterTool.add(turn_id)
   updateTurnMessage(turn_id, (m) => ({ ...m, tool_label: status === 'done' ? undefined : label }))
 }
 
 export const onTurnDone = (turn_id: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, status: 'done', tool_label: undefined }))) return
   updateTurnMessage(turn_id, (m) => ({ ...m, status: 'done', tool_label: undefined }))
   const at = fallbackAnchor.get(turn_id)
   fallbackAnchor.delete(turn_id)
@@ -327,6 +285,7 @@ export const onTurnDone = (turn_id: string) => {
 }
 
 export const onTurnError = (turn_id: string | null | undefined, message: string) => {
+  if (turn_id && updateFollowUp(turn_id, (f) => ({ ...f, status: 'error', text: f.text || message, tool_label: undefined }))) return
   if (turn_id) updateTurnMessage(turn_id, (m) => ({ ...m, status: 'error', text: m.text || message, tool_label: undefined }))
 }
 

@@ -176,6 +176,9 @@
     "sending": "Kontrol ediliyor…",
     "failed": "Cevaplar gönderilemedi. Tekrar dene.",
     "offline": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
-    "expired": "Bu test artık geçerli değil. Metis'ten yeni bir test iste."
+    "expired": "Bu test artık geçerli değil. Metis'ten yeni bir test iste.",
+    "delete": "Testi sil",
+    "delete_confirm": "Bu test tuvalden silinsin mi?",
+    "metis": "Metis"
   }
 }

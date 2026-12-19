@@ -941,29 +941,55 @@ a.canvas-action {
   font-weight: 400;
 }
 
-/* ---- quiz card (inside an ask box) */
-.ask-box:has(.quiz-card) {
-  width: 380px;
-}
-.ask-box:has(.quiz-card) .ask-messages {
-  max-height: 540px;
+/* ---- quiz cards: on the canvas, scaled with the zoom like the page */
+.quiz-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  overflow: hidden;
 }
 .quiz-card {
-  margin-top: 8px;
+  position: absolute;
+  width: 380px;
+  transform-origin: 0 0;
+  pointer-events: auto;
   border: 1px solid #dcdae8;
-  border-radius: 10px;
-  background: #faf9ff;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(40 30 120 / 0.1);
   overflow: hidden;
+  font-size: 14px;
+  line-height: 1.45;
 }
 .quiz-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
   background: #f0eefc;
   color: #4b3fd6;
   font-weight: 600;
   font-size: 13px;
+  cursor: grab;
+  user-select: none;
+}
+.quiz-head > span:first-child {
+  flex: 1;
+}
+.quiz-followup {
+  padding: 10px 12px;
+  border-top: 1px solid #ecebf3;
+  background: #faf9ff;
+}
+.quiz-followup-by {
+  color: #4b3fd6;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.quiz-followup.error {
+  color: #b3261e;
 }
 .quiz-score {
   padding: 1px 8px;

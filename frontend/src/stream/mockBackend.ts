@@ -226,7 +226,7 @@ function quizScript(): Script {
         },
       },
     ],
-    text: 'Sayfalardan üç kısa soru hazırladım. Cevaplarını gönderince birlikte bakalım.',
+    text: 'Sayfalardan üç kısa soru hazırladım, test kartını yanına koydum. Cevaplarını gönderince birlikte bakalım.',
   }
 }
 
