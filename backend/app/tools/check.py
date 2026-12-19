@@ -9,6 +9,7 @@ Truth comes only from the Verifier; the model gets statuses, not opinions.
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
@@ -17,6 +18,7 @@ from pydantic import BaseModel, Field
 
 from app.agent.checks import CheckRecord, CheckRegistry
 from app.agent.handwriting import cluster_lines, crop_and_number
+from app.agent.learning import Learner, observe
 from app.contracts.models import EventContext, HandwritingBlockDoneEvent, Rect, VerifyResult
 from app.tools.base import ToolError, ToolResult
 
@@ -68,6 +70,17 @@ def _inside(r: Rect, v: Rect) -> bool:
     return v.x <= r.x and v.y <= r.y and r.x + r.width <= v.x + v.width and r.y + r.height <= v.y + v.height
 
 
+# The Verifier checks algebra. It cannot read calculus notation, and it reads "d/dx(x^3)" as d/d·x·x^3,
+# which makes a correct derivative step look not_equivalent. Such lines go to it as unreadable (blank),
+# so they can be orange ("could not verify") but never red (I1).
+CALCULUS = re.compile(r"d\s*/\s*d[a-z]|\bdiff\b|\blim|∫|\bint\b|integral|Derivative|[a-zA-Z]'\s*\(|[a-zA-Z]′|dy|dx", re.I)
+
+
+def verifiable(line: str) -> str:
+    """The line as sent to the Verifier: blank when it is unreadable or uses calculus notation."""
+    return "" if line == "?" or CALCULUS.search(line) else line
+
+
 def _verify_kind(lines: list[str]) -> str:
     return "equation" if all("=" in ln for ln in lines if ln != "?") else "expr"
 
@@ -108,6 +121,11 @@ class CheckWorkInput(BaseModel):
         description="If the student is solving a problem from the document, the problem's math as written "
         "there (e.g. '2x + 3 = 11'), so that line 1 is checked against it too. Omit if unsure.",
     )
+    topic: str | None = Field(
+        default=None,
+        description="Short topic name of what the solution practises (e.g. 'Doğrusal denklemler'), reused "
+        "across quizzes and checks, so the result counts as evidence in the learner model.",
+    )
 
 
 class CheckHandwrittenWork:
@@ -120,8 +138,24 @@ class CheckHandwrittenWork:
     input_model: ClassVar[type[BaseModel]] = CheckWorkInput
     status_label: ClassVar[str] = "Çözümün okunuyor"
 
-    def __init__(self, checks: CheckRegistry, blocks: HandwritingBlocks, transcribe: Transcribe, verify: Verify) -> None:
+    def __init__(self, checks: CheckRegistry, blocks: HandwritingBlocks, transcribe: Transcribe, verify: Verify,
+                 learner: Learner | None = None) -> None:
         self.checks, self.blocks, self.transcribe, self.verify = checks, blocks, transcribe, verify
+        self.learner = learner
+
+    async def _evidence(self, args: CheckWorkInput, ctx: TurnCtx, rec: CheckRecord) -> str:
+        """The verified outcome as learner evidence (I3: ref = check_id). Nothing verified, nothing written."""
+        statuses = set(rec.line_status.values())
+        if self.learner is None or not args.topic or not statuses - {"unparsed"}:
+            return ""
+        wrong = [i for i, s in sorted(rec.line_status.items()) if s == "not_equivalent"]
+        note = f"checked work: line {wrong[0]} wrong" if wrong else "checked work: all verified steps correct"
+        try:
+            obs = await observe(self.learner, ctx.doc_id, args.topic, [], "check", rec.check_id, not wrong, note)
+        except ValueError:  # unknown document in the learner model (e.g. tests): the check itself still stands
+            return ""
+        return (f"\nLearner evidence {obs.evidence_id} on {args.topic!r} (mastery now {obs.p_mastery:.0%}); "
+                "use it for record_hypotheses if the cause of the mistake is unclear.")
 
     def _source(self, args: CheckWorkInput, ctx: TurnCtx) -> _Source:
         req = ctx.request if isinstance(ctx.request, EventContext) else None
@@ -166,11 +200,12 @@ class CheckHandwrittenWork:
             raise ToolError(f"Could not cut the handwriting out of the screenshot: {e}.") from e
         lines = await self.transcribe(image, len(rects))
         kind = _verify_kind(lines)
-        result = await self.verify([ln if ln != "?" else "" for ln in lines], kind, problem=args.problem)
+        result = await self.verify([verifiable(ln) for ln in lines], kind, problem=args.problem)
         rec = await _record(self.checks, ctx, None, rects, lines, result, args.problem)
         n_err = sum(1 for s in rec.line_status.values() if s == "not_equivalent")
         label = f"{len(lines)} satır kontrol edildi" + (f", {n_err} hata" if n_err else ", hata yok")
-        return ToolResult(model_text=f"Source: {src.how}.\n" + _report(rec, result, kind), label=label,
+        evidence = await self._evidence(args, ctx, rec)
+        return ToolResult(model_text=f"Source: {src.how}.\n" + _report(rec, result, kind) + evidence, label=label,
                           evidence_ref=rec.check_id)
 
 
@@ -206,7 +241,7 @@ class RecheckWork:
                 raise ToolError(f"Check {args.check_id} has lines 1..{len(lines)}.")
             lines[c.line_idx - 1] = c.text.strip()
         kind = _verify_kind(lines)
-        result = await self.verify(lines, kind, problem=old.problem)
+        result = await self.verify([verifiable(ln) for ln in lines], kind, problem=old.problem)
         rec = await _record(self.checks, ctx, old.page, old.line_rects, lines, result, old.problem)
         return ToolResult(model_text=_report(rec, result, kind), label="Düzeltmeyle tekrar kontrol edildi",
                           evidence_ref=rec.check_id)

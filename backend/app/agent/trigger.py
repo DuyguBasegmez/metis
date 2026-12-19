@@ -26,6 +26,7 @@ import httpx
 from app.agent.decision_log import DecisionLog
 from app.agent.handwriting import cluster_lines
 from app.agent.ids import ai_id, command_id
+from app.agent.learning import Learner, weak_topics
 from app.agent.turns import TurnManager
 from app.config import settings
 from app.contracts.models import (
@@ -245,15 +246,18 @@ class _Offer:
 @dataclass
 class _DocState:
     last_offer_at: float | None = None
+    last_quiz: dict | None = None
     dismissed_on_page: dict[int, int] = field(default_factory=dict)
     offers: dict[str, _Offer] = field(default_factory=dict)
 
 
 class TriggerGate:
     def __init__(self, turns: TurnManager, decisions: DecisionLog, docs: DocumentSource,
-                 clock: Callable[[], float] = time.monotonic, decide: Decide | None = None) -> None:
+                 clock: Callable[[], float] = time.monotonic, decide: Decide | None = None,
+                 learner: Learner | None = None) -> None:
         self.turns, self.decisions, self.docs, self.clock = turns, decisions, docs, clock
         self.decide = decide or default_decider()
+        self.learner = learner
         self._docs: dict[str, _DocState] = {}
 
     # -------------------------------------------------------------- state
@@ -277,8 +281,8 @@ class TriggerGate:
         return {
             "event": ev,
             "time_on_page_s": event.seconds if isinstance(event, PageDwellEvent) else None,
-            "last_quiz": None,  # filled once quizzes land
-            "weak_topics": [],  # filled from the learner model once wired
+            "last_quiz": None,  # filled in handle() from the latest graded quiz
+            "weak_topics": [],  # filled in handle() from the learner model
             "seconds_since_last_offer": since,
             "offers_dismissed_on_page": st.dismissed_on_page.get(page, 0) if page else 0,
         }
@@ -296,6 +300,9 @@ class TriggerGate:
             return
         started = time.perf_counter()
         state = self.state_for(event)
+        if self.learner is not None:
+            state["weak_topics"] = await weak_topics(self.learner, event.doc_id)
+        state["last_quiz"] = self._doc(event.doc_id).last_quiz
         decision = await self.decide(state)
         latency_ms = int((time.perf_counter() - started) * 1000)
         self.decisions.record(
@@ -365,3 +372,46 @@ class TriggerGate:
                               rationale=f"Dismissed: cooldown on page {offer.page} is now "
                                         f"{OFFER_COOLDOWN_S * 2 ** n:.0f} s (I4).",
                               payload={"offer_id": offer.offer_id, "help_kind": offer.help_kind})
+
+    # -------------------------------------------------------------- quiz results
+
+    async def quiz_answered(self, doc_id: str, page: int | None, graded: list[dict]) -> None:
+        """Graded answers come from the quiz endpoint (SCOPE 4.3), not from the client.
+
+        graded: [{question_id, prompt, topic, answer, correct (bool|None), feedback, evidence_id}]
+        Answering is the student's own action, so the I4 cooldown does not apply here.
+        """
+        wrong = [g for g in graded if g["correct"] is False]
+        topic = (wrong or graded)[0]["topic"] if graded else None
+        self._doc(doc_id).last_quiz = {"correct": not wrong, "topic": topic}
+        state = {
+            "event": {"type": "quiz_answered", "page": page},
+            "time_on_page_s": None,
+            "last_quiz": self._doc(doc_id).last_quiz,
+            "weak_topics": await weak_topics(self.learner, doc_id) if self.learner is not None else [],
+            "seconds_since_last_offer": None,
+        }
+        started = time.perf_counter()
+        decision = await self.decide(state)
+        self.decisions.record(
+            doc_id, trigger="quiz_answered", options=INTERVENTIONS, chosen=decision.intervention,
+            confidence=decision.confidence, rationale=decision.rationale,
+            latency_ms=int((time.perf_counter() - started) * 1000),
+            payload={"source": decision.source, "help_kind": decision.help_kind, "state": state, **decision.detail},
+        )
+        if decision.intervention == "stay_silent":
+            return
+        rows = "\n".join(
+            f"- {g['question_id']} ({g['topic']}): {g['prompt']} | student: {g['answer']!r} | "
+            + ("right" if g["correct"] else "WRONG" if g["correct"] is False else "not graded")
+            + (f" | evidence {g['evidence_id']}" if g.get("evidence_id") else "")
+            + (f" | source {g['source']}" if g.get("source") else "")
+            for g in graded
+        )
+        goal = (
+            "The student just submitted the quiz; the quiz card already shows right/wrong. Results:\n" + rows
+            + "\nFor each wrong answer, give the first rung of the hint ladder (do not reveal the answer) and "
+            "highlight its source phrase on the page. If it is unclear whether a wrong answer is a misconception or a slip, call "
+            "record_hypotheses with its evidence id and ask ONE discriminating question."
+        )
+        self.turns.start(doc_id, "quiz", goal=goal)

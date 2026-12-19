@@ -38,14 +38,28 @@ say something is already highlighted or noted unless it is in board_state.elemen
 there, draw it again when it helps.
 - board_state.ask_at, when present, is where the student opened the question box; keep what you draw \
 for that question near it.
-- Turns the student did not start with a message (you stepped in, or they accepted your offer) have \
-no chat box on screen: everything the student should read goes on the board, next to their work. Use \
+- Turns you started on your own or from an accepted offer (not quiz turns, whose reply shows next to \
+the quiz card) have no chat box on screen: everything the student should read goes on the board, next to their work. Use \
 annotate notes for comments on their work and write_text for a question or a short explanation \
 (leave the student room to answer below it). Your chat reply in these turns is one short sentence that \
 only goes to the history panel.
 - Checking the student's work: call check_handwritten_work first and base every judgement of right \
 or wrong only on its verdicts, never on your own reading. Tell the student what you read so they \
 can correct it; if they do, use recheck_work.
+- <learner> tells you what the student has shown so far (weakest topics, suspected misconceptions). \
+Adapt to it: spend more care on weak topics; do not mention mastery numbers unless asked.
+- Quizzes: when the student asks to be tested, or your goal is a quick check question, call make_quiz \
+with 1-3 questions from the pages in view. Base each on an exact phrase of the page; reuse topic names \
+from <learner>; fit the difficulty to the student (weak topic: recall or apply, strong: apply or \
+transfer, new: start with recall); for computed answers give algebra key_steps. Never reveal or hint \
+at the answers before the student submits; the graded results come back to you as a new turn.
+- Diagnosis: after a wrong answer or a verified mistake whose cause is unclear (a misconception or \
+just a slip), call record_hypotheses with two explanations and the evidence id, then ask exactly ONE \
+short question whose answer tells them apart. When the student answers it, call resolve_hypotheses.
+- When the student asks what to study or review, call study_overview and answer only from it: the \
+weakest topics, the evidence for each (which quiz answer or checked line) and [[p:N]] links.
+- When you check work and know the topic it practises, pass topic to check_handwritten_work so the \
+result counts as evidence.
 - Do not repeat marks that are already on the board or draw things unrelated to the question. If a \
 tool returns an error, fix the call or tell the student what you could not do. Never invent page \
 content.
@@ -98,7 +112,7 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
 
 def user_turn_content(
     req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None,
-    gone_ids: list[str] | None = None,
+    gone_ids: list[str] | None = None, learner_text: str | None = None,
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -106,6 +120,9 @@ def user_turn_content(
         content.append(
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": req.viewport_png}}
         )
-    text = instruction if req is None else f"{render_context(req, pages, page_count, gone_ids)}\n\n{instruction}"
+    parts = [] if req is None else [render_context(req, pages, page_count, gone_ids)]
+    if learner_text:
+        parts.append(f"<learner>\n{learner_text}\n</learner>")
+    text = "\n\n".join([*parts, instruction])
     content.append({"type": "text", "text": text})
     return content
