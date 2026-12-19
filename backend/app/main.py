@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -6,11 +7,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app import verifier
-from app.api import documents, eval as eval_api, health, stream
+from app.api import chat, decisions, documents, eval as eval_api, health, stream
 from app.db import Base, engine
 from app.ingest import tables as _ingest_tables  # noqa: F401  # register tables on Base
 from app.learner import tables as _learner_tables  # noqa: F401
 from app.ratelimit import RateLimitMiddleware
+
+# Our own loggers (app.*) at INFO; uvicorn only configures its own. Never log uploaded content.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 
 @asynccontextmanager
@@ -26,7 +30,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Metis", lifespan=lifespan)
 app.add_middleware(RateLimitMiddleware)
 
-for module in (health, stream, documents, eval_api):
+for module in (health, stream, documents, eval_api, chat, decisions):
     app.include_router(module.router, prefix="/api")
 
 

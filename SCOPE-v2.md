@@ -294,11 +294,15 @@ The loop only sees `Tool`. Invariants I1, I3, I4 and I5 are **decorators wrapped
 
 ### 4.8 Verifier API
 ```python
-verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> {
+verify_steps(lines: list[str], kind: Literal["expr", "equation"], problem: str | None = None) -> {
   "transitions": [{"i": int, "status": "equivalent" | "implication_only" | "not_equivalent" | "unparsed",
-                   "method": "symbolic" | "numeric"}],
-  "first_error_idx": int | None }
+                   "method": "symbolic" | "numeric" | None}],     # method is None when unparsed
+  "first_error_line": int | None }
 ```
+- **Line numbers are 1-based everywhere.** `i` is the line a step **arrives at**: `i = k ≥ 2` is line k-1 → line k, and the red mark goes on line `i`. `first_error_line` is the first `i` with `not_equivalent`.
+- **`problem`** (optional): the exercise text, which B takes from the page. When given, `i = 1` checks problem → line 1, so a wrongly copied problem is caught. Without it, line 1 is not checked. (The planned demo mistake is still after line 1.)
+- **Unparsed line k:** the steps into and out of k are `unparsed`, and line k+1 is compared with the last line that parsed.
+- **After an error**, later lines are compared with the erroneous line, so only the line that made the mistake is red.
 - Plain-text math, parsed with SymPy using implicit multiplication and `^` as power.
 - `parse_expr` uses `eval` internally, so input is character-whitelisted and the verifier runs in a separate process with a 3 s timeout, a memory cap and no network.
 - Equations compare solution sets, so squaring both sides gives `implication_only` (a warning, not an error). Expressions fall back to 10-point numeric checks when `simplify` fails.

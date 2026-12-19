@@ -66,7 +66,7 @@ def marks_from_verifier(res) -> dict:
     red = [t.i for t in res.transitions if t.status == "not_equivalent"]
     return {
         "red": red[:1],  # the Tutor marks only the FIRST verified error (hint ladder starts there)
-        "first_error": res.first_error_idx,
+        "first_error": res.first_error_line,
         "unverified": sum(1 for t in res.transitions if t.status == "unparsed"),
         "total": len(res.transitions),
     }
@@ -86,7 +86,7 @@ async def suite_verifier() -> dict:
         res = await verify_steps(s["lines"], s["kind"])
         latencies.append((time.perf_counter() - t0) * 1000)
         predicted[s["id"]] = marks_from_verifier(res)
-        details.append({"id": s["id"], "expected": s["first_error"], "got": res.first_error_idx,
+        details.append({"id": s["id"], "expected": s["first_error"], "got": res.first_error_line,
                         "transitions": [t.model_dump() for t in res.transitions]})
     out = score_marks(samples, predicted)
     out["p50_ms"] = statistics.median(latencies)

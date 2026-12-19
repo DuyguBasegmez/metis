@@ -5,10 +5,14 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=("../.env", ".env"), extra="ignore")
 
     anthropic_api_key: str = ""
+    # Used only when ANTHROPIC_API_KEY is empty: same Messages API format via OpenRouter.
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api"
     jev_api_key: str = ""
     database_url: str = "postgresql+psycopg://metis:metis@localhost:5432/metis"
     data_dir: str = "./data"
-    model: str = "claude-opus-5-5"
+    model: str = "claude-opus-5-5"  # on OpenRouter: anthropic/claude-opus-5.5, anthropic/claude-haiku-5.5
+    effort: str = "medium"  # output_config.effort: low | medium | high | xhigh | max
 
 
 settings = Settings()

@@ -32,7 +32,7 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
   Sebep: DB async SQLAlchemy, verifier ayrı süreçte çalışıyor. Sync olsaydı event loop'u bloklardı.
 - [ ] **Verifier numaralandırması 1-based** (§4.8 bunu belirtmiyordu).
   - `transitions[k].i = i` → "satır i, bir önceki satırla karşılaştırıldı" (i = 2..n)
-  - `first_error_idx` → ilk `not_equivalent` satırın 1-based numarası, yoksa `None`
+  - `first_error_line` (eski adı `first_error_idx`, merge sırasında yeniden adlandırıldı) → ilk `not_equivalent` satırın 1-based numarası, yoksa `None`
   - Check-my-work'teki satır numaralarıyla (1..n) aynı, yani `annotate` doğrudan bu numaranın rect'ini hedefleyebilir.
 - [ ] **Yeni fonksiyon (ekleme):** `await learner.set_hypothesis_status(hypothesis_id, "confirmed" | "rejected", evidence_id)`
   Diagnostic soru cevaplandıktan sonra hipotezi kapatmak için. I3 gereği evidence zorunlu.

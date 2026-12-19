@@ -339,14 +339,25 @@ STREAM_EVENTS: dict[str, type[BaseModel]] = {
 
 
 class Transition(BaseModel):
-    i: int
+    i: int = Field(
+        description="1-based number of the line this step arrives at. i = 1 is problem → line 1 (only when a "
+        "problem was given); i = k ≥ 2 is line k-1 → line k. A red mark goes on line i."
+    )
     status: Literal["equivalent", "implication_only", "not_equivalent", "unparsed"]
-    method: Literal["symbolic", "numeric"]
+    method: Literal["symbolic", "numeric"] | None = Field(default=None, description="None when unparsed")
 
 
 class VerifyResult(BaseModel):
+    """Result of verify_steps(lines, kind, problem=None).
+
+    - Unparsed line k: the steps into and out of k are `unparsed`; line k+1 is compared with the
+      last line that parsed.
+    - After an error, later lines are compared with the erroneous line, so only the line that
+      made the mistake is `not_equivalent`.
+    """
+
     transitions: list[Transition]
-    first_error_idx: int | None = None
+    first_error_line: int | None = Field(default=None, description="1-based line of the first not_equivalent step")
 
 
 # Every model exported to TypeScript.

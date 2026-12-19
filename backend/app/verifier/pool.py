@@ -149,7 +149,7 @@ class VerifierPool:
             for i in range(2, len(lines) + 1)
         ]
         first = next((t.i for t in transitions if t.status == "not_equivalent"), None)
-        return VerifyResult(transitions=transitions, first_error_idx=first)
+        return VerifyResult(transitions=transitions, first_error_line=first)
 
     async def close(self) -> None:
         self._closed = True
@@ -171,7 +171,7 @@ async def verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> V
     """Check each step of a handwritten derivation (SCOPE-v2.md 4.8). Never raises.
 
     Line numbers are 1-based. transitions[k].i = i means "line i compared with the line before it",
-    so i runs 2..n. first_error_idx is the 1-based line number of the first `not_equivalent` line, or None.
+    so i runs 2..n. first_error_line is the 1-based line number of the first `not_equivalent` line, or None.
     Only `not_equivalent` may become a red mark (I1); `unparsed` means "could not verify" (orange).
     """
     try:
@@ -180,7 +180,7 @@ async def verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> V
         n = len(lines[:MAX_LINES])
         return VerifyResult(
             transitions=[Transition(i=i, status="unparsed", method="symbolic") for i in range(2, n + 1)],
-            first_error_idx=None,
+            first_error_line=None,
         )
 
 
