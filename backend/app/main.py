@@ -1,12 +1,32 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
-from starlette.exceptions import HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
 
-from app.api import health, stream
+from app import verifier
+from app.api import documents, eval as eval_api, health, stream
+from app.db import Base, engine
+from app.ingest import tables as _ingest_tables  # noqa: F401  # register tables on Base
+from app.learner import tables as _learner_tables  # noqa: F401
+from app.ratelimit import RateLimitMiddleware
 
-app = FastAPI(title="Metis")
 
-for module in (health, stream):
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # No migrations for the hackathon: create missing tables on startup.
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    await verifier.warm_up()
+    yield
+    await verifier.shutdown()
+
+
+app = FastAPI(title="Metis", lifespan=lifespan)
+app.add_middleware(RateLimitMiddleware)
+
+for module in (health, stream, documents, eval_api):
     app.include_router(module.router, prefix="/api")
 
 
@@ -17,3 +37,12 @@ async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         exc.status_code, "error"
     )
     return JSONResponse({"error": {"code": code, "message": str(exc.detail)}}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    first = exc.errors()[0] if exc.errors() else {}
+    where = ".".join(str(p) for p in first.get("loc", []))
+    return JSONResponse(
+        {"error": {"code": "invalid", "message": f"{where}: {first.get('msg', 'invalid request')}"}}, status_code=422
+    )

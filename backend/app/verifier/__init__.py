@@ -1,1 +1,11 @@
-"""Owner: C. Sandboxed SymPy step verifier (SCOPE-v2.md 4.8)."""
+"""Owner: C. Sandboxed SymPy step verifier (SCOPE-v2.md 4.8).
+
+    from app.verifier import verify_steps
+    res = await verify_steps(["2x + 3 = 7", "2x = 4", "x = 3"], "equation")
+    res.first_error_idx  # -> 3 (1-based line number)
+    res.transitions      # [Transition(i=2, status="equivalent", ...), Transition(i=3, status="not_equivalent", ...)]
+
+Only the parent-side pool is imported here; SymPy runs in separate worker processes.
+"""
+
+from app.verifier.pool import shutdown, verify_steps, warm_up  # noqa: F401

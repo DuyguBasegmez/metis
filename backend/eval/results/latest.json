@@ -1,0 +1,440 @@
+{
+  "ts": "2026-12-19 10:51 UTC",
+  "table_md": "| Suite | Set | Result |\n|---|---|---|\n| Verifier (typed lines) | 27 solutions, 16 with a planted error | first-error localisation **100 %** · false red marks **0 %** · unverified lines 2 % · p50 9 ms |\n| Check my work + ablation | – | skipped: hooks transcribe_lines / vision_only_first_error missing (B) |\n| Trigger gate | – | skipped: hook trigger_decision missing (B) |\n| Hint quality | – | skipped: hook generate_hint missing (B) |",
+  "results": {
+    "verifier": {
+      "n": 27,
+      "n_with_error": 16,
+      "localisation_accuracy": 1.0,
+      "false_red_rate": 0.0,
+      "false_red_ids": [],
+      "unverified_rate": 0.022222222222222223,
+      "p50_ms": 9.366875048726797,
+      "details": [
+        {
+          "id": "c01",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c02",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c03",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c04",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c05",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c06",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c07",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c08",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c09",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "implication_only",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c10",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "c11",
+          "expected": null,
+          "got": null,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "unparsed",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e01",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e02",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e03",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "numeric"
+            }
+          ]
+        },
+        {
+          "id": "e04",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "numeric"
+            }
+          ]
+        },
+        {
+          "id": "e05",
+          "expected": 3,
+          "got": 3,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e06",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e07",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e08",
+          "expected": 3,
+          "got": 3,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 4,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e09",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "numeric"
+            }
+          ]
+        },
+        {
+          "id": "e10",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e11",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "numeric"
+            }
+          ]
+        },
+        {
+          "id": "e12",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e13",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e14",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e15",
+          "expected": 2,
+          "got": 2,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "not_equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 4,
+              "status": "equivalent",
+              "method": "symbolic"
+            }
+          ]
+        },
+        {
+          "id": "e16",
+          "expected": 3,
+          "got": 3,
+          "transitions": [
+            {
+              "i": 2,
+              "status": "equivalent",
+              "method": "symbolic"
+            },
+            {
+              "i": 3,
+              "status": "not_equivalent",
+              "method": "numeric"
+            }
+          ]
+        }
+      ]
+    },
+    "check_my_work": {
+      "skipped": "hooks transcribe_lines / vision_only_first_error missing (B)"
+    },
+    "trigger": {
+      "skipped": "hook trigger_decision missing (B)"
+    },
+    "hints": {
+      "skipped": "hook generate_hint missing (B)"
+    }
+  }
+}
