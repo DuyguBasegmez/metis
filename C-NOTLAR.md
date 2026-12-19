@@ -43,7 +43,8 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 - [ ] **`verify_steps` asla exception fırlatmaz.** Timeout (3 sn) veya çökme olursa ilgili adımlar `unparsed` döner. Atlanan (okunamayan) bir satırdan sonraki satır asla `not_equivalent` olmaz (I1 güvencesi).
 
 ### Kullanabileceğin hazır şeyler
-- [ ] **`PgDocumentSource`** (`app/ingest/doc_source.py`, branch `c/verifier-problem-docsource`): `DocumentSource` protokolünü `pages` tablosu üzerinden uygular, belge başına önbellekli. `runtime.py`'de `StubDocumentSource()` yerine bu konmadan agent gerçek PDF'leri göremez.
+- [x] **`PgDocumentSource`** (`app/ingest/doc_source.py`): `DocumentSource` protokolünü `pages` tablosu üzerinden uygular, belge başına önbellekli. **`runtime.py`'de geçişi C yaptı** (Duygu'nun onayıyla, tek satır): agent artık yüklenen PDF'i okuyor. `StubDocumentSource` testler için duruyor.
+- [ ] **`test_chat_api` testleri DB istiyor:** uygulama açılışında (`lifespan`) tablolar oluşturulduğu için DB yoksa bu 3 test düşüyor. Yerel Postgres ile 53/53 geçiyor. İstersen testlerde lifespan'i atlayan bir fixture ekleyebiliriz.
 - [ ] `app.ingest.service.canvas_words(page_row)` PDF koordinatlarını tuval koordinatına çeviren tek ortak fonksiyon. Anchor-text → rect için bunu kullan, PDF hesabını tekrar yazma.
 - [ ] `app.ingest.service.get_pages(session, doc_id)`, `page_rect(page)` da hazır.
 - [ ] `pages.tsv` (Postgres `simple` tsvector) `search_document` için hazır: `where tsv @@ plainto_tsquery('simple', :q)`.
