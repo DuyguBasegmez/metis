@@ -209,7 +209,7 @@ class Annotate:
                 raise ToolError(f"Unknown element ids {missing}. Use ids from board_state.elements.")
             r = geo.pad(geo.union([boxes[i] for i in args.element_ids]), 6)
             return r, await _layout_at(self.docs, ctx, r), f"elements {', '.join(args.element_ids)}"
-        rec = self.checks.get(ctx.doc_id, args.check_id)
+        rec = await self.checks.get(ctx.doc_id, args.check_id)
         if rec is None:
             raise ToolError(f"Unknown check_id {args.check_id!r}.")
         r = rec.rect(args.line_idx)

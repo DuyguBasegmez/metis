@@ -9,13 +9,13 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 | PDF yükleme, sayfa PNG'leri, kelime kutuları, scene API | ✅ canlıda |
 | Learner model (BKT, kanıt, hipotez) | ✅ |
 | Verifier (SymPy sandbox) | ✅ canlıda |
-| Eval runner + `GET /api/eval` | ✅ verifier suite'i çalışıyor; diğerleri B'nin hook'larını bekliyor |
+| Eval runner + `GET /api/eval` | ✅ verifier ve check_my_work çalışıyor; hints hakemi artık OpenRouter ile de çalışıyor; trigger suite'i B'nin trigger gate'ini bekliyor (~16:00) |
 | El yazısı seti | ✅ 27 sentetik görsel; gerçek örnekler bekleniyor |
 | Deploy + güvenlik | ✅ https://group7.gdgoncampusyu.com |
 | `ANTHROPIC_API_KEY` | ⏳ anahtar sorunu var, sunucuda henüz boş |
 | README, demo PDF, yedek video | ⏳ |
 
-- [ ] **Branch `c/ingest-learner-verifier` main'e alınacak** (Duygu PR açar). A ve B upload/verifier/learner'ı ancak bundan sonra kullanabilir.
+- [x] **Branch `c/ingest-learner-verifier` main'e alındı** (`c/verifier-problem-docsource` de).
 
 ---
 
@@ -38,14 +38,24 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
   Diagnostic soru cevaplandıktan sonra hipotezi kapatmak için. I3 gereği evidence zorunlu.
 - [ ] **Yardımcı fonksiyon (ekleme):** `await learner.topic_evidence(topic_id)` bir konunun son kanıtlarını döner. "Ne çalışmalıyım?" cevabında kanıt göstermek için.
 - [ ] **Hatalar:** hatalı girdi `learner.LearnerError` (ValueError) fırlatır. Mesajını modele tool hatası olarak dönebilirsin. Kanıtsız yazma (I3) da bu hatayı verir.
-- [x] **`problem` parametresi eklendi** (branch `c/verifier-problem-docsource`): `verify_steps(lines, kind, problem=None)`. Problem verilirse `i = 1` = problem → 1. satır. Problemdeki talimat sözcükleri ("Çöz:", "Solve", "Find x if") parser'a gitmez, yani 1. satır asla bu yüzden kırmızı olmaz. `unparsed` adımlarda `method = None`.
-- [x] **Okunamayan satırdan sonraki adım:** en son okunabilen satırla karşılaştırılır; `equivalent` dönebilir ama asla `not_equivalent` dönmez (`unparsed`'a çevrilir). Bu davranış kalıyor; **SCOPE metnini Sude düzeltecek.**
+- [x] **`problem` parametresi eklendi ve check-my-work'e bağlandı** (Sude gerçek Verifier ile denedi; model sayfadaki soruyu verirse 1. satır da kontrol ediliyor) (branch `c/verifier-problem-docsource`): `verify_steps(lines, kind, problem=None)`. Problem verilirse `i = 1` = problem → 1. satır. Problemdeki talimat sözcükleri ("Çöz:", "Solve", "Find x if") parser'a gitmez, yani 1. satır asla bu yüzden kırmızı olmaz. `unparsed` adımlarda `method = None`.
+- [x] **Okunamayan satırdan sonraki adım:** en son okunabilen satırla karşılaştırılır; `equivalent` dönebilir ama asla `not_equivalent` dönmez (`unparsed`'a çevrilir). Bu davranış kalıyor; SCOPE §4.8 metnini Sude düzeltti.
 - [ ] **`verify_steps` asla exception fırlatmaz.** Timeout (3 sn) veya çökme olursa ilgili adımlar `unparsed` döner. Atlanan (okunamayan) bir satırdan sonraki satır asla `not_equivalent` olmaz (I1 güvencesi).
 
+- [x] **Tablo sahipliği SCOPE §4.9'daki gibi:** Postgres altyapısı ve `documents`, `pages`, `scenes`, `topics`, `mastery`, `evidence`, `hypotheses` C'nin; `messages`, `decision_log`, `quizzes`, `quiz_attempts` B'nin. B bunları `Base`'e kaydedip `main.py`'ye tek satırlık bir import ekler (`_ingest_tables` gibi). Migration gerekmiyor.
+- [x] **Yeni `checks` tablosu (B'nin), C onayladı:** `checks (id, document_id, page, line_rects jsonb, transcription jsonb, line_status jsonb, problem, created_at)`. **C yazdı (Duygu'nun isteğiyle, Sude'nin dosyası):** `app/agent/checks.py` içinde `CheckRow` + `PgCheckRegistry` (bellek önbelleği + Postgres); `runtime.py` bunu kullanıyor, `main.py`'ye `_check_tables` import'u eklendi, SCOPE §4.9'a satır eklendi. `CheckRegistry.add/get` artık **async** (`await checks.get(...)`); testler bellekteki `CheckRegistry` ile DB'siz çalışıyor. DB yazımı başarısız olursa loglanır, check o süreçte yine çalışır. **Sude: kendi branch'inde aynı işi yapıyorsan bırak, bunu al.** Check kanıtında `ref_id = check_id` (`evidence.ref_id` String(100); `chk-xxxxxxxx` biçimi sığıyor).
+- [ ] **Yeni fonksiyon (ekleme):** `await learner.learner_brief(doc_id) -> str`. Her turda bağlama koymak için kısa bir metin: en zayıf 5 konu (mastery %, gözlem sayısı, sayfa) ve konu başına en olası 2 **açık** hipotez. ~300 token altında kalır. `learner_summary` (LearnerModel) aynı kalıyor; format değişirse C haber verir. Saf formatlayıcı `learner.format_brief(model)` da export ediliyor.
+  ```
+  Learner (weakest first):
+  - Özdeğerler p.12: mastery 18% (3 obs)
+    · suspect (70%): karakteristik polinomda işaret hatası
+  ```
+- [ ] **Learner API kullanımı (B):** check ve quiz sonuçları için `record_evidence(topic_id, kind="check"|"quiz", ref_id=check_id|attempt_id, correct=...)`, ardından `update_mastery(topic_id, correct)`. `record_evidence` mastery'yi kendisi güncellemez.
+
 ### Kullanabileceğin hazır şeyler
-- [x] **`PgDocumentSource`** (`app/ingest/doc_source.py`): `DocumentSource` protokolünü `pages` tablosu üzerinden uygular, belge başına önbellekli. **`runtime.py`'de geçişi C yaptı** (Duygu'nun onayıyla, tek satır): agent artık yüklenen PDF'i okuyor. `StubDocumentSource` testler için duruyor.
-- [ ] **`test_chat_api` testleri DB istiyor:** uygulama açılışında (`lifespan`) tablolar oluşturulduğu için DB yoksa bu 3 test düşüyor. Yerel Postgres ile 53/53 geçiyor. İstersen testlerde lifespan'i atlayan bir fixture ekleyebiliriz.
-- [ ] `app.ingest.service.canvas_words(page_row)` PDF koordinatlarını tuval koordinatına çeviren tek ortak fonksiyon. Anchor-text → rect için bunu kullan, PDF hesabını tekrar yazma.
+- [x] **Agent, B'nin `DbDocumentSource`'unu kullanıyor** (`app/tools/doc_source.py`), `PgDocumentSource`'u değil. Merge sırasında `runtime.py`'de çakıştı; Sude kendi sürümünü korudu, çünkü o sürümde `search_pages` var ve kelimeleri `canvas_words` ile tuval koordinatına çeviriyor. Agent yüklenen PDF'i bu yolla okuyor. `app/ingest/doc_source.py` kullanılmıyordu, C sildi.
+- [x] **`test_chat_api` artık DB istemiyor** (Sude: testler lifespan olmadan çalışıyor). DB'siz 69/69 geçiyor.
+- [x] `app.ingest.service.canvas_words(page_row)` PDF koordinatlarını tuval koordinatına çeviren tek ortak fonksiyon. Anchor-text → rect için bunu kullan, PDF hesabını tekrar yazma.
 - [ ] `app.ingest.service.get_pages(session, doc_id)`, `page_rect(page)` da hazır.
 - [ ] `pages.tsv` (Postgres `simple` tsvector) `search_document` için hazır: `where tsv @@ plainto_tsquery('simple', :q)`.
 
@@ -56,11 +66,14 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ### Eval hook'ları (B'den istek)
 `backend/app/agent/eval_hooks.py` dosyasında şu async fonksiyonlar (hepsi opsiyonel, imzalar `backend/eval/hooks.py` içinde):
-- [ ] `transcribe_lines(image_png, n_lines) -> list[str]`: check-my-work'ün vision transkripsiyonu
-- [ ] `vision_only_first_error(image_png, n_lines) -> int | None`: ablation, verifier olmadan sadece vision
-- [ ] `trigger_decision(state) -> {intervention, help_kind, latency_ms, source}`
-- [ ] `tutor_decision(state) -> {intervention, help_kind, latency_ms, source}`: sadece Tutor'la aynı karar, gecikme karşılaştırması için
-- [ ] `generate_hint(sample, verify_result) -> str`
+- [x] `transcribe_lines(image_png, n_lines) -> list[str]`: check-my-work'ün vision transkripsiyonu
+- [x] `vision_only_first_error(image_png, n_lines) -> int | None`: ablation, verifier olmadan sadece vision
+- [ ] (~16:00, trigger gate ile) `trigger_decision(state) -> {intervention, help_kind, latency_ms, source}`
+- [ ] (~16:00, trigger gate ile) `tutor_decision(state) -> {intervention, help_kind, latency_ms, source}`: sadece Tutor'la aynı karar, gecikme karşılaştırması için
+- [x] `generate_hint(sample, verify_result) -> str`
+
+- [x] **hints suite'inin hakemi `make_client()` ile kuruluyor** (C): `ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY` ile çalışıyor. Server-side fallback beta'sı sadece doğrudan Anthropic key'iyle gönderiliyor. (Okul Wi-Fi'ında openrouter.ai engelli, uçtan uca hotspot'tan denenecek.)
+- [ ] **Sonuç:** 27 sentetik görselde vision+Verifier ve sadece-vision ikisi de %100. Görseller çok temiz, hatalar çok basit; karşılaştırmanın anlamlı olması için gerçek el yazısı ve daha ince hatalar (işaret hatası, kare alma) gerekiyor (bkz. Ekip bölümü).
 
 ### Contract'a eklenmesi gereken (sadece B `app/contracts/` düzenleyebilir)
 - [ ] **Yeni endpoint `GET /api/eval`** → `{ts: str, table_md: str, results: dict}`. Kod hazır (`app/api/eval.py`). §4.3 listesine eklenmeli, istersen `EvalReport` modeli olarak `contracts/models.py`'ye konup TS tipine export edilebilir.

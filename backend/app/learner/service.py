@@ -214,3 +214,26 @@ async def topic_evidence(topic_id: str, limit: int = 10) -> list[dict]:
              "note": e.note, "created_at": iso_utc(e.created_at)}
             for e in rows
         ]
+
+
+def format_brief(model: LearnerModel, max_topics: int = 5, max_hyps: int = 2) -> str:
+    """Compact plain text of a learner model for the per-turn context (stays well under ~300 tokens).
+
+    Weakest topics first, then open hypotheses only, most likely first.
+    """
+    if not model.topics:
+        return "Learner: no observations yet."
+    lines = ["Learner (weakest first):"]
+    for t in model.topics[:max_topics]:
+        pages = f" p.{','.join(map(str, t.page_refs[:3]))}" if t.page_refs else ""
+        lines.append(f"- {t.name[:60]}{pages}: mastery {round(t.p_mastery * 100)}% ({t.n_obs} obs)")
+        open_h = [h for h in t.hypotheses if h.status == "open"][:max_hyps]
+        lines += [f"  · suspect ({round(h.prob * 100)}%): {h.text[:120]}" for h in open_h]
+    if len(model.topics) > max_topics:
+        lines.append(f"(+{len(model.topics) - max_topics} more topics)")
+    return "\n".join(lines)
+
+
+async def learner_brief(document_id: str, max_topics: int = 5, max_hyps: int = 2) -> str:
+    """`learner_summary` as short text for the per-turn context. See `format_brief`."""
+    return format_brief(await learner_summary(document_id), max_topics, max_hyps)

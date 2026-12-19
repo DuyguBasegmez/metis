@@ -8,6 +8,7 @@ import { openAskBox } from '../ask/openAskBox'
 import { useThreads } from '../ask/threads'
 import { EXCALIDRAW_LANG } from '../i18n'
 import { IS_MOCK } from '../config'
+import { onCanvasChange } from '../proactive/watchers'
 import { useMetis } from '../store'
 import { useCamera } from './camera'
 import { getExcalidrawApi, setExcalidrawApi } from './excalidrawApi'
@@ -61,6 +62,7 @@ export function Canvas() {
 
   function handleChange(elements: readonly ExcalidrawElement[], appState: AppState) {
     scheduleSave()
+    onCanvasChange(elements)
 
     const cam = useCamera.getState()
     if (cam.scrollX !== appState.scrollX || cam.scrollY !== appState.scrollY || cam.zoom !== appState.zoom.value) {

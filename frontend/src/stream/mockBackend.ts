@@ -1,4 +1,4 @@
-import type { ChatRequest, Rect, TurnAccepted, UICommand } from '../contracts'
+import type { ChatRequest, DecisionLogEntry, EventAccepted, MetisEvent, Rect, TurnAccepted, UICommand } from '../contracts'
 import { wrapText } from '../commands/geometry'
 import { NOTE_WRAP_CHARS } from '../commands/style'
 import { useMetis } from '../store'
@@ -14,6 +14,10 @@ import { dispatch } from './dispatcher'
 //   "şema çiz"         a concept map (mermaid) next to page 1
 //   "temizle"          erase everything the mock AI drew
 //   anything else      text only
+//
+// Proactive (add ?dwell=8 to the URL to wait 8 s instead of 30):
+//   stay on a page     an offer appears in the margin; accept it and Metis explains the passage
+//   write 3+ strokes   and stop: Metis steps in and checks the block (cooldown like I4)
 
 type Word = { page: number; text: string; rect: Rect }
 
@@ -189,9 +193,12 @@ async function pickScript(req: ChatRequest): Promise<Script> {
 }
 
 async function playTurn(turn_id: string, req: ChatRequest) {
-  const script = await pickScript(req)
+  await playScript(turn_id, 'chat', await pickScript(req))
+}
+
+async function playScript(turn_id: string, cause: 'chat' | 'proactive' | 'offer', script: Script) {
   await wait(250)
-  dispatch('turn_start', { turn_id, cause: 'chat' })
+  dispatch('turn_start', { turn_id, cause })
   const [tool, label] = script.tool
   dispatch('tool_status', { turn_id, tool, status: 'started', label })
   await wait(600)
@@ -208,4 +215,110 @@ export function mockPostChat(req: ChatRequest): Promise<TurnAccepted> {
   const turn_id = `mock-turn-${++turnCounter}`
   void playTurn(turn_id, req)
   return Promise.resolve({ turn_id })
+}
+
+// ---------------------------------------------------------------- proactive events
+
+const COOLDOWN_MS = 20_000 // the real backend uses 60 s (I4); shorter here so it can be tried
+let cooldownMs = COOLDOWN_MS
+const lastOfferAt: Record<number, number> = {}
+let lastStepInAt = 0
+const offers: Record<string, { page: number }> = {}
+
+function decide(trigger: string, chosen: string, rationale: string, confidence: number) {
+  const entry: DecisionLogEntry = {
+    id: cmdId(),
+    ts: new Date().toISOString(),
+    trigger,
+    options: ['stay_silent', 'offer_help_softly', 'step_in_now'],
+    chosen,
+    confidence,
+    rationale,
+    latency_ms: 40 + Math.round(Math.random() * 60),
+  }
+  dispatch('decision', { entry })
+}
+
+function offerFor(page: number, viewport: Rect) {
+  const p = useMetis.getState().document?.pages.find((x) => x.n === page)
+  const top = p ? Math.max(p.canvas_y + 40, Math.min(viewport.y + 120, p.canvas_y + p.height - 200)) : viewport.y + 120
+  const offer_id = `offer-${Math.random().toString(36).slice(2, 8)}`
+  offers[offer_id] = { page }
+  const command: UICommand = {
+    command_id: cmdId(),
+    cmd: 'offer',
+    offer_id,
+    id: aiId(),
+    text: 'Bu sayfada bir süredir kaldın. Takıldığın bir yer mi var? Bakayım mı?',
+    at: { x: marginX(page), y: top },
+  }
+  dispatch('ui', { turn_id: `mock-offer-${offer_id}`, command })
+}
+
+async function explainScript(page: number): Promise<Script> {
+  if (page === 1) return eigenvalueScript()
+  return {
+    tool: ['get_page_text', 'Sayfa okunuyor…'],
+    commands: [],
+    text: `Bu sayfada [[p:${page}]] alıştırmalar var. Soru 1 ile başla: önce karakteristik denklemi yaz, sonra çözümünü sayfanın yanına yaz; bitirince ben kontrol ederim.`,
+  }
+}
+
+function stepInScript(bbox: Rect): Script {
+  return {
+    tool: ['verify_steps', 'Yazdıkların kontrol ediliyor…'],
+    commands: [
+      {
+        command_id: cmdId(),
+        cmd: 'annotate',
+        kind: 'box',
+        target: { x: bbox.x - 8, y: bbox.y - 8, width: bbox.width + 16, height: bbox.height + 16 },
+        severity: 'unverified',
+        mark_id: aiId(),
+        note: { id: aiId(), text: wrapText('Bu adımları okuyamadım, bir daha bakar mısın?', NOTE_WRAP_CHARS), at: { x: bbox.x + bbox.width + 60, y: bbox.y } },
+        arrow_id: aiId(),
+      },
+    ],
+    text: 'Yazmayı bitirdiğini gördüm ve çözümüne baktım. Deneme modunda gerçek doğrulayıcı yok, o yüzden turuncu ile “doğrulanmadı” diye işaretledim. Gerçek sunucuda her satır SymPy ile kontrol edilir.',
+  }
+}
+
+export async function mockPostEvent(event: MetisEvent): Promise<EventAccepted> {
+  const now = Date.now()
+  switch (event.type) {
+    case 'page_dwell': {
+      const since = now - (lastOfferAt[event.page] ?? 0)
+      if (since < cooldownMs) {
+        decide('page_dwell', 'stay_silent', `Sayfa ${event.page} için bekleme süresi dolmadı (${Math.round(since / 1000)} sn).`, 0.9)
+        break
+      }
+      lastOfferAt[event.page] = now
+      decide('page_dwell', 'offer_help_softly', `Sayfa ${event.page}'de ${Math.round(event.seconds)} sn kaldı, yazı yok: nazikçe yardım öner.`, 0.72)
+      offerFor(event.page, event.viewport)
+      break
+    }
+    case 'handwriting_block_done': {
+      if (now - lastStepInAt < COOLDOWN_MS) {
+        decide('handwriting_block_done', 'stay_silent', 'Az önce müdahale edildi.', 0.8)
+        break
+      }
+      lastStepInAt = now
+      decide('handwriting_block_done', 'step_in_now', `${event.element_ids.length} çizgilik bir blok bitti: kontrol et.`, 0.81)
+      void playScript(`mock-turn-${++turnCounter}`, 'proactive', stepInScript(event.bbox))
+      break
+    }
+    case 'offer_accepted': {
+      const page = offers[event.offer_id]?.page ?? event.visible_pages[0] ?? 1
+      cooldownMs = COOLDOWN_MS
+      lastOfferAt[page] = now + 2 * COOLDOWN_MS // they are reading the answer: don't offer again soon
+      decide('offer_accepted', 'explain_current_passage', 'Öğrenci öneriyi kabul etti.', 1)
+      void playScript(`mock-turn-${++turnCounter}`, 'offer', await explainScript(page))
+      break
+    }
+    case 'offer_dismissed':
+      cooldownMs *= 2 // I4: a dismissed offer doubles the cooldown
+      decide('offer_dismissed', 'stay_silent', `Öneri reddedildi, bekleme süresi ${cooldownMs / 1000} sn.`, 1)
+      break
+  }
+  return { accepted: true }
 }

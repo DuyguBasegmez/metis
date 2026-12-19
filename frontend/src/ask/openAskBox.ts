@@ -3,6 +3,7 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { Point } from '../contracts'
 import { useCamera } from '../canvas/camera'
 import { authorOf, isPageElement } from '../canvas/elementTags'
+import { cancelPendingHandwriting } from '../proactive/watchers'
 import { getExcalidrawApi } from '../canvas/excalidrawApi'
 import { getSelectedIds } from '../canvas/viewport'
 import { useThreads } from './threads'
@@ -50,6 +51,7 @@ function recentMarksNear(p: Point, elements: readonly ExcalidrawElement[]): Exca
 export function openAskBox(at?: Point): void {
   const api = getExcalidrawApi()
   if (!api) return
+  cancelPendingHandwriting() // marks drawn just before asking belong to the question
   const elements = api.getSceneElements()
   const selectedIds = getSelectedIds(api.getAppState())
   if (selectedIds.length > 0) {

@@ -70,9 +70,9 @@ async def test_annotate_targets_student_elements():
 
 # ---------------------------------------------------------------- I1
 
-def _check(checks, status):
+async def _check(checks, status):
     lines = [Rect(x=80, y=300 + 30 * i, width=200, height=24) for i in range(3)]
-    return checks.add(DOC, 1, lines, ["2x+3=9", "2x=6", "x=4"], status)
+    return await checks.add(DOC, 1, lines, ["2x+3=9", "2x=6", "x=4"], status)
 
 
 @pytest.mark.parametrize("status,expected", [
@@ -80,7 +80,7 @@ def _check(checks, status):
 ])
 async def test_i1_red_only_for_verified_errors(status, expected):
     checks = CheckRegistry()
-    rec = _check(checks, {3: status} if status else {})
+    rec = await _check(checks, {3: status} if status else {})
     r = await canvas(Annotate(docs, checks), checks).run(
         AnnotateInput(kind="circle", severity="mistake", check_id=rec.check_id, line_idx=3), ctx())
     assert r.ui_commands[0].root.severity == expected
@@ -90,7 +90,7 @@ async def test_i1_red_only_for_verified_errors(status, expected):
 
 async def test_i1_refuses_marks_on_correct_lines_and_unchecked_mistakes():
     checks = CheckRegistry()
-    rec = _check(checks, {2: "equivalent"})
+    rec = await _check(checks, {2: "equivalent"})
     tool = canvas(Annotate(docs, checks), checks)
     for sev in ("mistake", "unverified"):
         with pytest.raises(ToolError, match="correct"):
@@ -101,7 +101,7 @@ async def test_i1_refuses_marks_on_correct_lines_and_unchecked_mistakes():
 
 async def test_i1_check_of_another_document_is_unknown():
     checks = CheckRegistry()
-    rec = checks.add("other-doc", 1, [Rect(x=0, y=0, width=10, height=10)], ["x"], {1: "not_equivalent"})
+    rec = await checks.add("other-doc", 1, [Rect(x=0, y=0, width=10, height=10)], ["x"], {1: "not_equivalent"})
     with pytest.raises(ToolError, match="Unknown check_id"):
         await canvas(Annotate(docs, checks), checks).run(
             AnnotateInput(kind="circle", severity="note", check_id=rec.check_id, line_idx=1), ctx())
