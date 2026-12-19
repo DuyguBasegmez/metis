@@ -108,7 +108,7 @@ async def test_metis_learns_from_a_reaction_shows_it_and_uses_it_next_turn():
     await turns.drain(); await reflector.drain()
     assert "<transcript>" in llm.calls[0] and "anlamadım" in llm.calls[0]
     stored = await notes.get("d1")
-    assert stored[0].text.startswith("Önce şekil çiz") and stored[0].evidence == ["msg:2"]
+    assert stored[0].text.startswith("Önce şekil çiz") and stored[0].evidence == ["d1/msg:2"]
     entry = decisions.entries("d1")[-1]
     assert (entry.trigger, entry.chosen) == ("reflection", "learned")
     assert "Öğrendim: Önce şekil çiz" in entry.rationale and entry.confidence == 0.8
@@ -169,3 +169,15 @@ async def test_a_failed_reflection_looks_at_the_same_turns_next_time():
     await turns.drain(); await reflector.drain()
     assert "anlamadım, örnek ver" in llm.calls[0]  # the earlier reaction was not lost
     assert (await notes.get("d1"))[0].text.startswith("Kısa örnekle")
+
+
+async def test_notes_follow_the_student_to_a_new_document():
+    owners = {"calc.pdf": "user:ayse", "physics.pdf": "user:ayse", "other.pdf": "user:mehmet"}
+
+    async def key_of(doc_id):
+        return owners[doc_id]
+
+    store = NoteStore(key_of)
+    await store.put("calc.pdf", [TeachingNote("n1", "Önce somut bir örnek ver.", "works", ["calc.pd/msg:2"])])
+    assert [n.text for n in await store.get("physics.pdf")] == ["Önce somut bir örnek ver."]
+    assert await store.get("other.pdf") == []

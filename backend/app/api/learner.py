@@ -25,6 +25,7 @@ async def learner_model(
 async def teaching_notes(
     doc_id: str, user: AuthUser = Depends(current_user), access: DocAccess = Depends(doc_access)
 ) -> dict:
-    """{"notes": [{"id", "text", "kind": works|avoid|prefers, "evidence": [...], "updated_at"}]}"""
+    """The notes of this document's owner (they carry over to every document of the same student):
+    {"notes": [{"id", "text", "kind": works|avoid|prefers, "evidence": [...], "updated_at"}]}"""
     await access.require(user, doc_id)
     return {"notes": [asdict(n) for n in await notes.get(doc_id)]}

@@ -8,6 +8,8 @@ lessons, not logs ("leads with a picture: algebra-first explanations did not lan
 - Evidence or nothing: every note cites refs that appear in what the reflection saw (quiz attempts,
   checks, the student's own message). A note without evidence is dropped (the spirit of I3).
 - Bounded and curated: at most MAX_NOTES; each reflection adds, updates or removes notes.
+- Per student: notes are kept under the document owner's id, so a new PDF starts with what Metis
+  already learned about this student (a document without an owner keeps its own).
 - Scanned before it is stored: the transcript holds student and document text, so a note that reads
   like an instruction to the model or carries markup is rejected (memory poisoning, I6).
 - The Tutor sees the notes in the <learner> block of the next turns (not in the system prompt, so the
@@ -69,52 +71,82 @@ class TeachingNote:
     updated_at: str = ""
 
 
-class NoteStore:
-    """In memory (tests). `PgNoteStore` keeps them across a restart."""
+async def doc_key(doc_id: str) -> str:
+    return f"doc:{doc_id}"
 
-    def __init__(self) -> None:
+
+async def owner_key(doc_id: str) -> str:
+    """Notes belong to the student, not to one PDF: a new document starts with what Metis already
+    learned about them. A document without an owner keeps its own notes."""
+    from app.ingest.tables import DocumentRow
+
+    try:
+        async with SessionLocal() as s:
+            owner = (await s.get(DocumentRow, doc_id)).owner_id
+    except Exception:
+        owner = None
+    return f"user:{owner}" if owner else f"doc:{doc_id}"
+
+
+class NoteStore:
+    """In memory (tests). `PgNoteStore` keeps them across a restart. Callers pass a document id; the
+    store keeps notes under `key_of(doc_id)` (the document's owner in production)."""
+
+    def __init__(self, key_of=doc_key) -> None:
+        self.key_of = key_of
         self._notes: dict[str, list[TeachingNote]] = {}
+        self._keys: dict[str, str] = {}
+
+    async def key(self, doc_id: str) -> str:
+        if doc_id not in self._keys:
+            self._keys[doc_id] = await self.key_of(doc_id)
+        return self._keys[doc_id]
 
     async def get(self, doc_id: str) -> list[TeachingNote]:
-        return list(self._notes.get(doc_id, []))
+        return list(self._notes.get(await self.key(doc_id), []))
 
     async def put(self, doc_id: str, notes: list[TeachingNote]) -> None:
-        self._notes[doc_id] = list(notes)
+        self._notes[await self.key(doc_id)] = list(notes)
 
 
 class NotesRow(Base):
     __tablename__ = "teaching_notes"
 
-    document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    owner_key: Mapped[str] = mapped_column(String(80), primary_key=True)  # user:<id> or doc:<id>
     notes: Mapped[list] = mapped_column(JSONB)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
 
 
 class PgNoteStore(NoteStore):
+    def __init__(self, key_of=owner_key) -> None:
+        super().__init__(key_of)
+
     async def get(self, doc_id: str) -> list[TeachingNote]:
-        if doc_id not in self._notes:
+        key = await self.key(doc_id)
+        if key not in self._notes:
             try:
                 async with SessionLocal() as s:
-                    row = await s.get(NotesRow, doc_id)
-                self._notes[doc_id] = [TeachingNote(**n) for n in row.notes] if row else []
+                    row = await s.get(NotesRow, key)
+                self._notes[key] = [TeachingNote(**n) for n in row.notes] if row else []
             except Exception:
-                log.exception("could not load teaching notes of %s", doc_id)
+                log.exception("could not load teaching notes for %s", key)
                 return []
         return await super().get(doc_id)
 
     async def put(self, doc_id: str, notes: list[TeachingNote]) -> None:
         await super().put(doc_id, notes)
+        key = await self.key(doc_id)
         try:
             async with SessionLocal() as s:
-                row = await s.get(NotesRow, doc_id)
+                row = await s.get(NotesRow, key)
                 data = [asdict(n) for n in notes]
                 if row is None:
-                    s.add(NotesRow(document_id=doc_id, notes=data))
+                    s.add(NotesRow(owner_key=key, notes=data))
                 else:
                     row.notes, row.updated_at = data, datetime.now(timezone.utc)
                 await s.commit()
         except Exception:
-            log.exception("could not store teaching notes of %s", doc_id)
+            log.exception("could not store teaching notes for %s", key)
 
 
 def notes_for_context(notes: list[TeachingNote]) -> list[str]:
@@ -236,8 +268,10 @@ def _clean(text: object) -> str | None:
     return t
 
 
-def apply_changes(notes: list[TeachingNote], raw: list, allowed: set[str], now: str) -> tuple[list[TeachingNote], list[Change]]:
-    """Validate the model's proposed changes and apply the ones that hold. Pure: easy to test."""
+def apply_changes(notes: list[TeachingNote], raw: list, allowed: set[str], now: str,
+                  qualify=lambda e: e) -> tuple[list[TeachingNote], list[Change]]:
+    """Validate the model's proposed changes and apply the ones that hold. Pure: easy to test.
+    `qualify` turns a ref the reflection saw (msg:7) into one that stays unique across documents."""
     by_id = {n.id: n for n in notes}
     applied: list[Change] = []
     next_id = max((int(n.id[1:]) for n in notes if n.id[1:].isdigit()), default=0) + 1
@@ -251,7 +285,7 @@ def apply_changes(notes: list[TeachingNote], raw: list, allowed: set[str], now: 
                 applied.append(Change("remove", n, str(c.get("reason", ""))[:160]))
             continue
         text = _clean(c.get("text"))
-        evidence = [e for e in c.get("evidence") or [] if isinstance(e, str) and e in allowed]
+        evidence = [qualify(e) for e in c.get("evidence") or [] if isinstance(e, str) and e in allowed]
         if text is None or not evidence:
             continue  # no evidence, too long, or looks like an injected instruction: never stored
         kind = c.get("kind") if c.get("kind") in KINDS else None
@@ -340,7 +374,9 @@ class Reflector:
             log.warning("reflection for %s returned no JSON", doc_id)
             return []
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        new_notes, changes = apply_changes(notes, out.get("changes"), allowed, now)
+        short = doc_id[:8]
+        new_notes, changes = apply_changes(notes, out.get("changes"), allowed, now,
+                                           qualify=lambda e: f"{short}/{e}" if e.startswith("msg:") else e)
         if not changes:
             return []
         await self.notes.put(doc_id, new_notes)
