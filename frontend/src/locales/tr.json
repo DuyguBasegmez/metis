@@ -212,7 +212,8 @@
     "expired": "Bu test artık geçerli değil. Metis'ten yeni bir test iste.",
     "delete": "Testi sil",
     "delete_confirm": "Bu test tuvalden silinsin mi?",
-    "metis": "Metis"
+    "metis": "Metis",
+    "page": "s. {{n}}"
   },
   "topics": {
     "button": "Konular",

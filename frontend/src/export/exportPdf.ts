@@ -1,14 +1,21 @@
 import { exportToCanvas, getCommonBounds } from '@excalidraw/excalidraw'
 import type { ExcalidrawElement, NonDeleted } from '@excalidraw/excalidraw/element/types'
+import type { BinaryFiles } from '@excalidraw/excalidraw/types'
 import { getExcalidrawApi } from '../canvas/excalidrawApi'
 import { isPageElement } from '../canvas/elementTags'
+import { overlayElements } from './overlays'
 
 /**
  * "PDF indir": the document as it looks on the board, one PDF page per document page, with the
  * user's ink and Metis's marks drawn on it. Runs in the browser; no backend involved.
  *
- * Every drawing is attached to its nearest page. A page grows to fit notes that stick out of it
- * (Metis writes beside the page); a page without any stays its original size. Drawings far from
+ * Quiz cards and ask boxes are HTML over the board, not board elements: they are drawn as
+ * pictures and exported like any drawing at their place (see overlays.ts), so the notes Metis
+ * writes beside them keep their questions.
+ *
+ * Every drawing is attached to its nearest page, or to the page of what it sits next to. A page
+ * grows to fit notes that stick out of it (Metis writes beside the page); a page without any stays
+ * its original size. Drawings far from
  * every page go on one extra page at the end, so nothing on the board is lost.
  *
  * Canvas units are PDF points (SCOPE-v2.md 4.1) and page images are rendered at 2x, so exporting
@@ -35,40 +42,78 @@ function distance(a: Bounds, b: Bounds): number {
   return Math.hypot(dx, dy)
 }
 
-/** Pages in order, each with the drawings attached to it, plus the drawings away from every page. */
+/**
+ * Pages in order, each with the drawings attached to it, plus the drawings away from every page.
+ *
+ * A drawing goes with the nearest page within ATTACH_DISTANCE, or else with the page of the nearest
+ * drawing within ATTACH_DISTANCE that already has one, so a row of things beside a page stays
+ * together: the ask box, the quiz card right of it and Metis's hints right of the card.
+ */
 function groupByPage(all: readonly El[]): { pages: { page: El; marks: El[] }[]; elsewhere: El[] } {
   const pages = all
     .filter(isPageElement)
     .sort((a, b) => (a.customData?.page ?? 0) - (b.customData?.page ?? 0))
-    .map((page) => ({ page, bounds: getCommonBounds([page]) as Bounds, marks: [] as El[] }))
-  const elsewhere: El[] = []
+    .map((page) => ({ page, bounds: getCommonBounds([page]) as Bounds, marks: [] as El[], markBounds: [] as Bounds[] }))
+  type Page = (typeof pages)[number]
   const byId = new Map(all.map((el) => [el.id, el]))
+  const order = new Map(all.map((el, i) => [el.id, i]))
+  // text inside a shape goes wherever its shape goes
+  const boundsOf = (el: El) =>
+    getCommonBounds([('containerId' in el && el.containerId && byId.get(el.containerId)) || el]) as Bounds
 
-  for (const el of all) {
-    if (isPageElement(el)) continue
-    // text inside a shape goes wherever its shape goes
-    const anchor = ('containerId' in el && el.containerId && byId.get(el.containerId)) || el
-    const b = getCommonBounds([anchor]) as Bounds
-    let best: (typeof pages)[number] | null = null
+  const nearest = (b: Bounds, candidates: (p: Page) => Bounds[]): Page | null => {
+    let best: Page | null = null
     let bestDist = Infinity
     for (const p of pages) {
-      const d = distance(b, p.bounds)
-      if (d < bestDist) {
-        bestDist = d
-        best = p
+      for (const c of candidates(p)) {
+        const d = distance(b, c)
+        if (d < bestDist) {
+          bestDist = d
+          best = p
+        }
       }
     }
-    if (best && bestDist <= ATTACH_DISTANCE) best.marks.push(el)
-    else elsewhere.push(el)
+    return bestDist <= ATTACH_DISTANCE ? best : null
   }
-  return { pages: pages.map(({ page, marks }) => ({ page, marks })), elsewhere }
+  const attach = (p: Page, el: El, b: Bounds) => {
+    p.marks.push(el)
+    p.markBounds.push(b)
+  }
+
+  let rest: { el: El; b: Bounds }[] = []
+  for (const el of all) {
+    if (isPageElement(el)) continue
+    const b = boundsOf(el)
+    const p = nearest(b, (q) => [q.bounds])
+    if (p) attach(p, el, b)
+    else rest.push({ el, b })
+  }
+  // then, round by round, what is next to something already attached
+  for (let attached = true; attached && rest.length; ) {
+    attached = false
+    const left: typeof rest = []
+    for (const r of rest) {
+      const p = nearest(r.b, (q) => q.markBounds)
+      if (p) {
+        attach(p, r.el, r.b)
+        attached = true
+      } else left.push(r)
+    }
+    rest = left
+  }
+
+  const byOrder = (a: El, b: El) => order.get(a.id)! - order.get(b.id)! // keep the board's stacking order
+  return {
+    pages: pages.map(({ page, marks }) => ({ page, marks: marks.sort(byOrder) })),
+    elsewhere: rest.map((r) => r.el),
+  }
 }
 
-async function render(elements: El[], scale: number, padding: number): Promise<HTMLCanvasElement> {
+async function render(elements: El[], files: BinaryFiles, scale: number, padding: number): Promise<HTMLCanvasElement> {
   const api = getExcalidrawApi()!
   return exportToCanvas({
     elements,
-    files: api.getFiles(),
+    files,
     appState: { ...api.getAppState(), exportBackground: true, viewBackgroundColor: '#ffffff', exportWithDarkMode: false },
     exportPadding: padding,
     getDimensions: (w: number, h: number) => ({ width: w * scale, height: h * scale, scale }),
@@ -91,7 +136,10 @@ export async function exportPdf(title: string, onProgress?: (p: ExportProgress) 
   if (!api) throw new Error('canvas not ready')
   const { PDFDocument } = await import('pdf-lib')
 
-  const { pages, elsewhere } = groupByPage(api.getSceneElements() as readonly El[])
+  // quiz cards and ask boxes go last, so they are drawn over the board like on screen
+  const overlays = overlayElements()
+  const files: BinaryFiles = { ...api.getFiles(), ...overlays.files }
+  const { pages, elsewhere } = groupByPage([...api.getSceneElements(), ...overlays.elements] as readonly El[])
   if (pages.length === 0) throw new Error('no pages on the board')
   const total = pages.length + (elsewhere.length ? 1 : 0)
 
@@ -111,13 +159,13 @@ export async function exportPdf(title: string, onProgress?: (p: ExportProgress) 
   onProgress?.({ done, total })
   for (const { page, marks } of pages) {
     const grown = marks.length > 0 && sticksOut(page, marks)
-    await addImagePage(await render([page, ...marks], SCALE, grown ? GROWN_PADDING : 0), SCALE)
+    await addImagePage(await render([page, ...marks], files, SCALE, grown ? GROWN_PADDING : 0), SCALE)
     onProgress?.({ done: ++done, total })
   }
   if (elsewhere.length) {
     const [x1, y1, x2, y2] = getCommonBounds(elsewhere) as Bounds
     const scale = Math.min(SCALE, EXTRA_MAX_SIDE / Math.max(x2 - x1 + 2 * GROWN_PADDING, y2 - y1 + 2 * GROWN_PADDING))
-    await addImagePage(await render(elsewhere, scale, GROWN_PADDING), scale)
+    await addImagePage(await render(elsewhere, files, scale, GROWN_PADDING), scale)
     onProgress?.({ done: ++done, total })
   }
 
