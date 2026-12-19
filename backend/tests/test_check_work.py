@@ -165,3 +165,40 @@ def test_events_api_stores_block_and_logs_decision():
     assert blocks.latest("evdoc") is not None
     assert client.post("/api/events", json={**base, "type": "page_dwell", "page": 1, "seconds": 40}).status_code == 202
     assert [e.chosen for e in decisions.entries("evdoc")] == ["stay_silent", "stay_silent"]
+
+
+# ---------------------------------------------------------------- typed solutions
+
+def typed(text, id="t1", y=300):
+    n = len(text.split("\n"))
+    return ElementSummary(id=id, type="text", author="user", text=text, bbox=Rect(x=650, y=y, width=200, height=25 * n))
+
+
+def test_ink_rows_split_typed_text_per_line():
+    from app.agent.handwriting import ink_rows
+    rows = ink_rows(typed("x^2 = 9\n\nx = 3"))
+    assert [t for _, t in rows] == ["x^2 = 9", "x = 3"]
+    assert rows[0][0].y == 300 and rows[1][0].y == 350 and rows[0][0].height == 25
+    assert ink_rows(strokes()[0]) == [(strokes()[0].bbox, None)]
+
+
+async def test_typed_solution_is_checked_per_line_without_vision():
+    vision = FakeVision(["should not be used"])
+    t = tool(vision)
+    res = await t.run(CheckWorkInput(), ctx([typed("2x + 1 = 9\n2x = 8\nx = 4")]))
+    assert vision.calls == []  # typed text is read as it is
+    assert "3 lines" in res.model_text and "WRONG STEP" in res.model_text
+
+
+async def test_typed_lines_as_separate_elements():
+    vision = FakeVision(["?"])
+    els = [typed("2x + 1 = 9", "a", 300), typed("2x = 8", "b", 350), typed("x = 4", "c", 400)]
+    res = await tool(vision).run(CheckWorkInput(), ctx(els))
+    assert vision.calls == [] and "3 lines" in res.model_text
+
+
+async def test_mixed_typed_and_handwritten_goes_to_vision():
+    vision = FakeVision(["2x + 1 = 9", "2x = 8", "x = 4"])
+    els = [typed("2x + 1 = 9\n2x = 8", "a", 300), *strokes("h", top=360, n_lines=1)]
+    await tool(vision).run(CheckWorkInput(), ctx(els))
+    assert vision.calls == [3]

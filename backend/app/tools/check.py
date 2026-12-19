@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
 from pydantic import BaseModel, Field
 
 from app.agent.checks import CheckRecord, CheckRegistry
-from app.agent.handwriting import cluster_lines, crop_and_number
+from app.agent.handwriting import cluster_lines, crop_and_number, ink_rows, typed_lines
 from app.agent.learning import Learner, observe
 from app.contracts.models import EventContext, HandwritingBlockDoneEvent, Rect, VerifyResult
 from app.tools.base import ToolError, ToolResult
@@ -60,7 +60,7 @@ class HandwritingBlocks:
 class _Source:
     """Which strokes to read, and the screenshot they are in."""
 
-    boxes: list[Rect]
+    rows: list[tuple[Rect, str | None]]  # ink_rows: typed text carries its text, strokes do not
     viewport: Rect
     png: str
     how: str
@@ -163,12 +163,12 @@ class CheckHandwrittenWork:
         if req is None and block is None:
             raise ToolError("There is no view of the board in this turn.")
 
-        def boxes(source: EventContext, ids: list[str]) -> list[Rect]:
+        def boxes(source: EventContext, ids: list[str]) -> list[tuple[Rect, str | None]]:
             by_id = {e.id: e for e in source.elements_summary}
             missing = [i for i in ids if i not in by_id]
             if missing:
                 raise ToolError(f"Unknown element ids {missing}.")
-            return [by_id[i].bbox for i in ids if by_id[i].author == "user"]
+            return [row for i in ids if by_id[i].author == "user" for row in ink_rows(by_id[i])]
 
         if args.element_ids:
             src = req or block
@@ -180,25 +180,28 @@ class CheckHandwrittenWork:
         if block is not None and block.viewport_png:
             return _Source(boxes(block, block.element_ids), block.viewport, block.viewport_png, "latest handwriting")
         if req is not None:
-            mine = [e.bbox for e in req.elements_summary
-                    if e.author == "user" and e.type in HANDWRITING_TYPES and _inside(e.bbox, req.viewport)]
+            mine = [row for e in req.elements_summary
+                    if e.author == "user" and e.type in HANDWRITING_TYPES and _inside(e.bbox, req.viewport)
+                    for row in ink_rows(e)]
             return _Source(mine, req.viewport, req.viewport_png or "", "handwriting in view")
         raise ToolError("No handwriting found.")
 
     async def run(self, args: CheckWorkInput, ctx: TurnCtx) -> ToolResult:
         src = self._source(args, ctx)
-        if not src.boxes:
+        if not src.rows:
             raise ToolError("No handwritten lines found. Ask the student to write or select their solution.")
-        if not src.png:
-            raise ToolError("No screenshot of the board is available for reading the handwriting.")
-        rects = cluster_lines(src.boxes)
+        rects = cluster_lines([r for r, _ in src.rows])
         if len(rects) > MAX_LINES:
             raise ToolError(f"Found {len(rects)} lines; ask the student to select the solution (at most {MAX_LINES} lines).")
-        try:
-            image = crop_and_number(src.png, src.viewport, rects)
-        except ValueError as e:
-            raise ToolError(f"Could not cut the handwriting out of the screenshot: {e}.") from e
-        lines = await self.transcribe(image, len(rects))
+        lines = typed_lines(rects, src.rows)  # typed text is exact: no need to read it from the picture
+        if lines is None:
+            if not src.png:
+                raise ToolError("No screenshot of the board is available for reading the handwriting.")
+            try:
+                image = crop_and_number(src.png, src.viewport, rects)
+            except ValueError as e:
+                raise ToolError(f"Could not cut the handwriting out of the screenshot: {e}.") from e
+            lines = await self.transcribe(image, len(rects))
         kind = _verify_kind(lines)
         result = await self.verify([verifiable(ln) for ln in lines], kind, problem=args.problem)
         rec = await _record(self.checks, ctx, None, rects, lines, result, args.problem)

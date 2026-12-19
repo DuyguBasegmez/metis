@@ -20,6 +20,17 @@ const DWELL_REPEAT_S = DWELL_FIRST_S * 2
 const HANDWRITING_IDLE_MS = 3000
 /** Fewer strokes than this is a mark (a circle, a tick), not written work. */
 const MIN_BLOCK_STROKES = 3
+/** Typed work (the text tool) counts from this many non-empty lines. */
+const MIN_TYPED_LINES = 2
+
+/** The student's own work: pen strokes (mouse, stylus or finger) and typed text. */
+function isWork(el: ExcalidrawElement): boolean {
+  return el.type === 'freedraw' || el.type === 'text'
+}
+
+function typedLines(el: ExcalidrawElement): number {
+  return el.type === 'text' ? el.text.split('\n').filter((l) => l.trim()).length : 0
+}
 
 let doc: Document | null = null
 let started = false
@@ -72,7 +83,7 @@ function tickDwell() {
 
 // ---------------------------------------------------------------- handwriting
 
-const seen = new Set<string>() // freedraw strokes already reported or dismissed
+const seen = new Set<string>() // strokes and typed texts already reported or dismissed
 let pending = new Set<string>() // new strokes since the last block
 let signature = ''
 let idleTimer: ReturnType<typeof setTimeout> | null = null
@@ -83,7 +94,7 @@ export function onCanvasChange(elements: readonly ExcalidrawElement[]) {
   if (!started) return
   let sig = ''
   for (const el of elements) {
-    if (el.type !== 'freedraw' || el.isDeleted || authorOf(el) !== 'user' || seen.has(el.id)) continue
+    if (!isWork(el) || el.isDeleted || authorOf(el) !== 'user' || seen.has(el.id)) continue
     pending.add(el.id)
     sig += `${el.id}:${el.version},`
   }
@@ -105,7 +116,9 @@ export function cancelPendingHandwriting() {
 function finishBlock() {
   const api = getExcalidrawApi()
   if (!api) return
-  if (api.getAppState().cursorButton === 'down') {
+  const state = api.getAppState()
+  if (state.cursorButton === 'down' || state.editingTextElement) {
+    // still drawing, or still typing: the block is not finished
     idleTimer = setTimeout(finishBlock, HANDWRITING_IDLE_MS)
     return
   }
@@ -113,12 +126,14 @@ function finishBlock() {
   const strokes: ExcalidrawElement[] = []
   for (const id of pending) {
     const el = byId.get(id)
-    if (el && !el.isDeleted) strokes.push(el)
+    if (el && !el.isDeleted && (el.type !== 'text' || el.text.trim())) strokes.push(el)
   }
   for (const id of pending) seen.add(id)
   pending = new Set()
   signature = ''
-  if (strokes.length < MIN_BLOCK_STROKES) return
+  const pen = strokes.filter((s) => s.type === 'freedraw').length
+  const typed = strokes.reduce((n, s) => n + typedLines(s), 0)
+  if (pen < MIN_BLOCK_STROKES && typed < MIN_TYPED_LINES && pen + typed < MIN_BLOCK_STROKES) return
 
   const [x1, y1, x2, y2] = getCommonBounds(strokes)
   const bbox: Rect = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
@@ -163,7 +178,7 @@ export function startProactive(d: Document) {
   doc = d
   // strokes that were already there when the document opened are not new work
   const api = getExcalidrawApi()
-  for (const el of api?.getSceneElements() ?? []) if (el.type === 'freedraw') seen.add(el.id)
+  for (const el of api?.getSceneElements() ?? []) if (isWork(el)) seen.add(el.id)
   setInterval(tickDwell, 1000)
   window.addEventListener('pointerdown', resetDwell, true)
   window.addEventListener('keydown', resetDwell, true)
