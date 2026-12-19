@@ -48,7 +48,8 @@ INTERVENTIONS = ["stay_silent", "offer_help_softly", "step_in_now"]
 HELP_KINDS = ["check_handwritten_work", "explain_current_passage", "ask_quick_check_question", "review_weak_topic"]
 JEV_TIMEOUT_S = 1.5
 JEV_MIN_CONFIDENCE = 0.6
-STEP_IN_EVENTS = {"handwriting_block_done", "quiz_answered"}  # SCOPE 3.4: step in only after these
+STEP_IN_EVENTS = {"handwriting_block_done", "quiz_answered"}
+REAL_USE_DWELL_S = 240.0  # the policy the eval labels describe; the live demo runs with PROACTIVE_DWELL_S=30  # SCOPE 3.4: step in only after these
 OFFER_COOLDOWN_S = 60.0
 MIN_HANDWRITING_LINES = 2
 
@@ -97,7 +98,7 @@ def precheck(state: dict) -> GateDecision | None:
         return GateDecision("stay_silent", None, f"I4 cooldown: last offer {since:.0f} s ago (< {cooldown:.0f} s).")
     if state["event"]["type"] == "page_dwell":
         dwell = state.get("time_on_page_s") or state["event"].get("seconds", 0)
-        if dwell < settings.proactive_dwell_s:  # the earliest moment we may interrupt a reader
+        if dwell < state.get("min_dwell_s", settings.proactive_dwell_s):  # earliest moment to interrupt a reader
             return GateDecision("stay_silent", None, f"{dwell:.0f} s on the page is normal reading.")
     if state["event"]["type"] == "handwriting_block_done":
         lines = state["event"].get("lines", 0)
