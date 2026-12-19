@@ -34,6 +34,19 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
+## Yükleme koruması: PII ve PDF saldırıları (C, branch `c/pdf-guard`)
+
+Contract değişmedi. Her şey ingest'te, worker sürecinde (`app/ingest/guard.py`, `app/ingest/worker.py`).
+- [ ] **B (Sude), sayfa metni biçimi:** `pages.text` artık `get_text("text")` değil, korumadan geçen kelimelerden yeniden kuruluyor. Satırlar `\n`, bloklar boş satırla ayrılıyor. Metinde iki işaret görebilirsin: `[kişisel bilgi gizlendi]` ve `[Metis: belgede yapay zekâya yönelik talimat gibi görünen metin vardı, okunmadı]`. Bunlar `pages.words` içinde yok, yani highlight hedefi olamazlar. İstersen prompt'a bir cümle eklenebilir ("işaretleri öğrenciye aynen söyleyebilirsin").
+- [ ] **Gizli metin atılıyor:** kontrastı olmayan ya da 3 pt'den alçak kelimeler (beyaz-üstü-beyaz, render mode 3, şeklin altında kalan) `text` ve `words`'e girmez. Gerçek slaytlarda denendi: 19 sayfalık bir derste bir şeklin altında kalan 5 kelime ve 8 başıboş nokta atıldı, başka bir şey değil.
+- [ ] **PII:** e-posta, telefon (0/+90 önekli ya da +ülke kodlu), TCKN (sağlama), IBAN (mod 97), kart (Luhn). Bulunan PII PNG'de siyah kutu, metinden ve kelimelerden silinir. İsimler yakalanmıyor (NER yok, bilerek). Taranmış (metin katmanı olmayan) PDF'teki PII de yakalanmaz.
+- [ ] **Saklanan PDF** artık temizlenmiş kopya (PII redakte, JavaScript/gömülü dosya/aksiyonlar silinmiş). Temizlik doğrulanamazsa `source.pdf` hiç saklanmaz; hiçbir kod onu okumuyor.
+- [ ] **Yeni sütun `documents.guard` (jsonb):** `{pii: {email: 2, ...}, hidden_words, invisible_chars, injection_passages, active_content: [...], sanitized_pdf}`. Açılışta `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` ile ekleniyor. Frontend'de göstermek istersek `Document`'e bir alan gerekir (contract değişikliği, henüz yapılmadı).
+- [ ] **Worker ortamı:** ayrıştırıcı süreç artık sadece `PATH`, `LANG`, `HOME` ile başlıyor; API anahtarları ve `DATABASE_URL` ona geçmiyor. CPU 120 sn, tek dosya 200 MB sınırı eklendi; 5000 pt'den büyük sayfa → 413.
+- Test: `uv run pytest tests/test_ingest_guard.py` (46 test, DB'siz, gerçek PDF'ler üretip worker'ı çalıştırır).
+
+---
+
 ## B (Sude): agent core
 
 ### Contract farkları (C tarafı kararlaştırdı, B'nin onayı gerekiyor)
