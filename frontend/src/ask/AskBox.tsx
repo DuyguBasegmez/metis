@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCamera } from '../canvas/camera'
+import { QuizCard } from '../quiz/QuizCard'
 import { RichText } from './RichText'
 import { sendQuestion } from './sendQuestion'
 import { useThreads, type Thread } from './threads'
@@ -22,8 +23,14 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
   }, [focusId, thread.id, thread.collapsed])
 
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
-  }, [last?.text, thread.messages.length])
+    const list = listRef.current
+    if (!list) return
+    if (last?.quiz?.status === 'open') {
+      // a new quiz: show it from its first question, not scrolled to the bottom
+      const msg = list.lastElementChild as HTMLElement | null
+      list.scrollTo({ top: msg ? msg.offsetTop - list.offsetTop - 8 : 0 })
+    } else list.scrollTo({ top: list.scrollHeight })
+  }, [last?.text, last?.quiz?.status, thread.messages.length])
 
   function submit() {
     const text = draft.trim()
@@ -114,6 +121,7 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
               ) : (
                 <RichText text={m.text} />
               )}
+              {m.quiz && <QuizCard threadId={thread.id} messageId={m.id} card={m.quiz} />}
               {m.tool_label && <div className="ask-tool">{m.tool_label}</div>}
             </div>
           ))}

@@ -18,6 +18,7 @@ import { connectStream } from './stream/connection'
 import { OfferLayer } from './proactive/OfferLayer'
 import { startOffers } from './proactive/offers'
 import { startProactive } from './proactive/watchers'
+import { startQuiz } from './quiz/startQuiz'
 
 // React StrictMode runs effects twice in dev; the document must only be opened once.
 let documentRequested = false
@@ -77,6 +78,7 @@ function Workspace() {
         useThreads.getState().load(doc.id)
         startCommandPlayer()
         startOffers()
+        startQuiz()
         connectStream(doc.id)
         setDocument(doc)
         startProactive(doc)

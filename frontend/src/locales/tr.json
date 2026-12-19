@@ -165,5 +165,17 @@
     },
     "show_password": "Göster",
     "hide_password": "Gizle"
+  },
+  "quiz": {
+    "title_one": "Kısa test · {{count}} soru",
+    "title_other": "Kısa test · {{count}} soru",
+    "score": "{{correct}}/{{total}} doğru",
+    "progress": "{{answered}}/{{total}} cevaplandı",
+    "answer_placeholder": "Cevabın…",
+    "submit": "Cevapları gönder",
+    "sending": "Kontrol ediliyor…",
+    "failed": "Cevaplar gönderilemedi. Tekrar dene.",
+    "offline": "Sunucuya ulaşılamıyor. Bağlantını kontrol edip tekrar dene.",
+    "expired": "Bu test artık geçerli değil. Metis'ten yeni bir test iste."
   }
 }
