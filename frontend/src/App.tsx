@@ -12,6 +12,9 @@ import { DocumentPicker } from './picker/DocumentPicker'
 import { useMetis } from './store'
 import { startCommandPlayer } from './commands/player'
 import { connectStream } from './stream/connection'
+import { OfferLayer } from './proactive/OfferLayer'
+import { startOffers } from './proactive/offers'
+import { startProactive } from './proactive/watchers'
 
 // React StrictMode runs effects twice in dev; the document must only be opened once.
 let documentRequested = false
@@ -39,8 +42,10 @@ export default function App() {
         await openDocument(doc)
         useThreads.getState().load(doc.id)
         startCommandPlayer()
+        startOffers()
         connectStream(doc.id)
         setDocument(doc)
+        startProactive(doc)
         document.title = `${doc.title} · Metis`
       })
       .catch((e: Error) => setDocError(e.message))
@@ -52,6 +57,7 @@ export default function App() {
     <div className={`app${historyOpen ? ' with-history' : ''}`}>
       <div className="canvas-pane">
         <Canvas />
+        <OfferLayer />
         <AskLayer />
         {docStatus === 'loading' && <div className="canvas-overlay">{t('document.loading')}</div>}
         {docStatus === 'error' && (

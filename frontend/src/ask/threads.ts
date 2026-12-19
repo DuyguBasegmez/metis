@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Point } from '../contracts'
+import { proactiveAnchor } from '../proactive/watchers'
 
 // An ask box on the canvas = a thread: the user's questions and Metis's typed answers,
 // pinned at a scene position. Turns from the backend are routed to threads by turn_id.
@@ -35,12 +36,18 @@ type ThreadsState = {
   turnToThread: Record<string, string>
   /** threads whose chat was sent but whose turn_id isn't known yet, oldest first */
   awaitingTurn: string[]
+  /** threads opened by accepting an offer, waiting for the turn with cause "offer" */
+  awaitingOffer: string[]
   placing: boolean
   focusId: string | null
 
   load: (docId: string) => void
   setPlacing: (on: boolean) => void
   create: (anchor: Point, selection_ids?: string[]) => string
+  /** a box that starts with Metis's answer (accepted offer, proactive help); doesn't take focus */
+  createForAnswer: (anchor: Point) => string
+  /** opens a box for an accepted offer; the next turn with cause "offer" streams into it */
+  openForOffer: (anchor: Point) => string
   /** deletes for good (empty boxes, or the delete button in Geçmiş) */
   remove: (id: string) => void
   setArchived: (id: string, archived: boolean) => void
@@ -55,13 +62,14 @@ type ThreadsState = {
 const newId = () => Math.random().toString(36).slice(2, 10)
 const storageKey = (docId: string) => `metis:threads:${docId}`
 
-export const useThreads = create<ThreadsState>((set) => ({
+export const useThreads = create<ThreadsState>((set, get) => ({
   docId: null,
   threads: {},
   order: [],
   loose: [],
   turnToThread: {},
   awaitingTurn: [],
+  awaitingOffer: [],
   placing: false,
   focusId: null,
 
@@ -85,6 +93,26 @@ export const useThreads = create<ThreadsState>((set) => ({
       placing: false,
       focusId: id,
     }))
+    return id
+  },
+
+  createForAnswer: (anchor) => {
+    const id = newId()
+    const thread: Thread = {
+      id,
+      anchor,
+      collapsed: false,
+      created_at: Date.now(),
+      selection_ids: [],
+      messages: [{ id: newId(), role: 'assistant', text: '', status: 'waiting' }],
+    }
+    set((s) => ({ threads: { ...s.threads, [id]: thread }, order: [...s.order, id] }))
+    return id
+  },
+
+  openForOffer: (anchor) => {
+    const id = get().createForAnswer(anchor)
+    set((s) => ({ awaitingOffer: [...s.awaitingOffer, id] }))
     return id
   },
 
@@ -171,6 +199,20 @@ export function onTurnStart(turn_id: string, cause: string) {
   if (cause === 'chat' && !s.turnToThread[turn_id] && s.awaitingTurn.length > 0) {
     // the stream can announce the turn before POST /api/chat returns its id; chats run in order
     s.bindTurn(s.awaitingTurn[0], turn_id)
+  } else if (cause === 'offer' && !s.turnToThread[turn_id] && s.awaitingOffer.length > 0) {
+    // an accepted offer: the box was opened where the offer was
+    const threadId = s.awaitingOffer[0]
+    useThreads.setState((st) => ({
+      turnToThread: { ...st.turnToThread, [turn_id]: threadId },
+      awaitingOffer: st.awaitingOffer.slice(1),
+    }))
+  } else if (cause === 'proactive' && !s.turnToThread[turn_id]) {
+    // Metis stepped in by itself (e.g. after finished handwriting): answer next to that work
+    const anchor = proactiveAnchor()
+    if (anchor) {
+      const threadId = s.createForAnswer(anchor)
+      useThreads.setState((st) => ({ turnToThread: { ...st.turnToThread, [turn_id]: threadId } }))
+    }
   }
   if (useThreads.getState().turnToThread[turn_id]) {
     updateTurnMessage(turn_id, (m) => ({ ...m, status: 'streaming' }))

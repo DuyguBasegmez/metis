@@ -81,5 +81,10 @@
       "offline": "Sunucuya ulaşılamıyor.",
       "other": "Yükleme başarısız: {{message}}"
     }
+  },
+  "offer": {
+    "title": "Metis'ten öneri",
+    "accept": "Evet, bak",
+    "dismiss": "Şimdi değil"
   }
 }

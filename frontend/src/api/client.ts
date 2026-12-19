@@ -1,6 +1,6 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
-import type { ChatRequest, Document, DocumentSummary, Scene, TurnAccepted } from '../contracts'
+import type { ChatRequest, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted } from '../contracts'
 import { IS_MOCK } from '../config'
 
 /** A failed API call. `status` is the HTTP status, 0 when the server could not be reached. */
@@ -84,5 +84,18 @@ export async function postChat(req: ChatRequest): Promise<TurnAccepted> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(req),
+  })
+}
+
+/** Proactive events: page dwell, finished handwriting, offer accepted or dismissed. */
+export async function postEvent(event: MetisEvent): Promise<EventAccepted> {
+  if (IS_MOCK) {
+    const { mockPostEvent } = await import('../stream/mockBackend')
+    return mockPostEvent(event)
+  }
+  return request('/api/events', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(event),
   })
 }
