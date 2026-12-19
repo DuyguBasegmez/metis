@@ -327,6 +327,8 @@ mastery       (topic_id, p_mastery float, n_obs int, updated_at)                
 evidence      (id, topic_id, kind[quiz|check|diagnostic], ref_id, correct bool, note, created_at)  -- C
 hypotheses    (id, topic_id, text, prob float, status[open|confirmed|rejected], evidence_ids text[])  -- C
 decision_log  (id, ts, document_id, trigger, payload jsonb)                                   -- B
+checks        (id, document_id, page, line_rects jsonb, transcription jsonb, line_status jsonb,
+               problem, created_at)  -- check-my-work results, read by I1 after a restart         -- B
 ```
 The mastery update is BKT with fixed parameters: deterministic and explainable in one sentence. Files: `{DATA_DIR}/{doc_id}/source.pdf` and `{DATA_DIR}/{doc_id}/pages/{n}.png`.
 

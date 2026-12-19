@@ -91,10 +91,10 @@ def _report(rec: CheckRecord, result: VerifyResult, kind: str) -> str:
     return "\n".join(rows)
 
 
-def _record(checks: CheckRegistry, ctx: TurnCtx, page: int | None, rects: list[Rect], lines: list[str],
+async def _record(checks: CheckRegistry, ctx: TurnCtx, page: int | None, rects: list[Rect], lines: list[str],
             result: VerifyResult, problem: str | None) -> CheckRecord:
     status = {t.i: t.status for t in result.transitions}
-    return checks.add(ctx.doc_id, page, rects, lines, status, problem)
+    return await checks.add(ctx.doc_id, page, rects, lines, status, problem)
 
 
 class CheckWorkInput(BaseModel):
@@ -167,7 +167,7 @@ class CheckHandwrittenWork:
         lines = await self.transcribe(image, len(rects))
         kind = _verify_kind(lines)
         result = await self.verify([ln if ln != "?" else "" for ln in lines], kind, problem=args.problem)
-        rec = _record(self.checks, ctx, None, rects, lines, result, args.problem)
+        rec = await _record(self.checks, ctx, None, rects, lines, result, args.problem)
         n_err = sum(1 for s in rec.line_status.values() if s == "not_equivalent")
         label = f"{len(lines)} satır kontrol edildi" + (f", {n_err} hata" if n_err else ", hata yok")
         return ToolResult(model_text=f"Source: {src.how}.\n" + _report(rec, result, kind), label=label,
@@ -197,7 +197,7 @@ class RecheckWork:
         self.checks, self.verify = checks, verify
 
     async def run(self, args: RecheckInput, ctx: TurnCtx) -> ToolResult:
-        old = self.checks.get(ctx.doc_id, args.check_id)
+        old = await self.checks.get(ctx.doc_id, args.check_id)
         if old is None:
             raise ToolError(f"Unknown check_id {args.check_id!r}.")
         lines = list(old.transcription)
@@ -207,6 +207,6 @@ class RecheckWork:
             lines[c.line_idx - 1] = c.text.strip()
         kind = _verify_kind(lines)
         result = await self.verify(lines, kind, problem=old.problem)
-        rec = _record(self.checks, ctx, old.page, old.line_rects, lines, result, old.problem)
+        rec = await _record(self.checks, ctx, old.page, old.line_rects, lines, result, old.problem)
         return ToolResult(model_text=_report(rec, result, kind), label="Düzeltmeyle tekrar kontrol edildi",
                           evidence_ref=rec.check_id)

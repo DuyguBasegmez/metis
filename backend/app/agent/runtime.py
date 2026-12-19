@@ -4,7 +4,7 @@ LLM key configured → the real Tutor. No key → UnavailableTutor (a clear erro
 text), or MockTutor when MOCK_TUTOR=1 for frontend development.
 """
 
-from app.agent.checks import CheckRegistry
+from app.agent.checks import CheckRegistry, PgCheckRegistry
 from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
 from app.agent.hub import hub
@@ -42,7 +42,7 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: Handwriting
 
 
 docs = DbDocumentSource()
-checks = CheckRegistry()
+checks = PgCheckRegistry()
 blocks = HandwritingBlocks()
 history = ConversationStore()
 decisions = DecisionLog(hub)
