@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, signIn, signUp } from '../api/client'
+import { HeroScene } from './HeroScene'
 import { useAuth } from './session'
+import './landing.css'
 
 // A quick check before sending; the backend (app/auth/security.py) is the authority and says why
 // a password is refused (too common, contains the email, ...).
@@ -80,14 +82,41 @@ export function AuthScreen() {
 
   const signup = mode === 'signup'
   return (
-    <div className="auth">
-      <header className="picker-header">
-        <h1>{t('app.title')}</h1>
-        <p>{t('picker.tagline')}</p>
+    <div className="auth-shell">
+      <section className="auth-hero">
+        <span className="auth-blob b1" aria-hidden />
+        <span className="auth-blob b2" aria-hidden />
+        <span className="auth-blob b3" aria-hidden />
+        <div className="auth-brand">
+          <span className="auth-logo" aria-hidden>
+            M
+          </span>
+          <span className="auth-brand-name">{t('app.title')}</span>
+        </div>
+        <HeroScene />
+        <div className="auth-hero-copy">
+          <h1>
+            {t('landing.headline_1')} <em>{t('landing.headline_2')}</em>
+          </h1>
+          <p>{t('landing.sub')}</p>
+        </div>
+        <ul className="auth-features">
+          <li>{t('landing.features.highlight')}</li>
+          <li>{t('landing.features.verify')}</li>
+          <li>{t('landing.features.proactive')}</li>
+        </ul>
+      </section>
+
+      <main className="auth-main">
+      <div className="auth-panel">
+      <header className="auth-panel-head">
+        <h2>{t(signup ? 'landing.signup_title' : 'landing.signin_title')}</h2>
+        <p>{t(signup ? 'landing.signup_sub' : 'landing.signin_sub')}</p>
       </header>
 
       <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-tabs" role="tablist">
+        <div className="auth-tabs" role="tablist" data-mode={mode}>
+          <span className="auth-tabs-thumb" aria-hidden />
           {(['signin', 'signup'] as const).map((m) => (
             <button
               key={m}
@@ -167,6 +196,9 @@ export function AuthScreen() {
           {t(`auth.${mode}.submit`)}
         </button>
       </form>
+      <p className="auth-foot">{t('landing.foot')}</p>
+      </div>
+      </main>
     </div>
   )
 }

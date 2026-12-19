@@ -1,0 +1,449 @@
+/*
+ * Design tokens and the interaction layer, loaded after index.css.
+ * index.css keeps the layout; this file gives every control the same states
+ * (hover, pressed, focus, disabled) and every popup the same surface and entrance.
+ * HCI notes: one primary action per surface; targets ≥ 32 px (Fitts); feedback within
+ * 100 ms (transitions ≤ 200 ms); visible keyboard focus; motion respects reduced-motion.
+ */
+
+:root {
+  --brand: #4b3fd6;
+  --brand-hover: #3e32c2;
+  --brand-press: #3428a8;
+  --brand-soft: #f0eefc;
+  --brand-softer: #f7f6fe;
+  --ring: rgb(75 63 214 / 0.45);
+
+  --ink: #1d1d1f;
+  --ink-2: #3a3a40;
+  --muted-ink: #6b6b70;
+  --line: #e3e3e8;
+  --line-soft: #ecebf3;
+  --surface: #ffffff;
+  --paper: #f4f3ef;
+
+  --danger: #b3261e;
+  --danger-soft: #fdecea;
+  --success: #1e7b34;
+
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+
+  --shadow-sm: 0 1px 2px rgb(20 16 60 / 0.06), 0 1px 3px rgb(20 16 60 / 0.04);
+  --shadow-md: 0 6px 16px rgb(30 24 90 / 0.08), 0 2px 4px rgb(30 24 90 / 0.04);
+  --shadow-lg: 0 18px 40px rgb(30 24 90 / 0.14), 0 4px 10px rgb(30 24 90 / 0.06);
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --t-fast: 120ms;
+  --t-med: 200ms;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* ---------- keyboard focus: visible, only for keyboard users (not inside Excalidraw's own UI) */
+
+:where(button, a, input, textarea, select, [tabindex]):focus-visible:not(.excalidraw *) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.excalidraw .canvas-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ---------- shared control feedback */
+
+.canvas-action,
+.send-btn,
+.mic-btn,
+.icon-btn,
+.auth-submit,
+.auth-tabs button,
+.offer-actions button,
+.quiz-choice,
+.ask-return,
+.ask-origin,
+.page-chip,
+.history-goto,
+.history-delete,
+.link-button,
+.doc-list li a,
+.dropzone {
+  transition:
+    background-color var(--t-fast) var(--ease-out),
+    border-color var(--t-fast) var(--ease-out),
+    color var(--t-fast) var(--ease-out),
+    box-shadow var(--t-fast) var(--ease-out),
+    transform var(--t-fast) var(--ease-out),
+    opacity var(--t-fast) var(--ease-out);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* ---------- top-right canvas buttons */
+
+.canvas-actions {
+  align-items: center;
+}
+
+.canvas-action {
+  border-color: var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+}
+
+.canvas-action:hover:not(:disabled) {
+  border-color: #cfccef;
+  background: var(--brand-softer);
+}
+
+.canvas-action:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.canvas-action.primary {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px rgb(75 63 214 / 0.3);
+}
+
+.canvas-action.primary:hover:not(:disabled) {
+  background: var(--brand-hover);
+  border-color: var(--brand-hover);
+}
+
+.canvas-action.primary:active:not(:disabled) {
+  background: var(--brand-press);
+}
+
+/* "this panel is open": a state, not a focus ring */
+.canvas-action.active {
+  outline: none;
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand);
+}
+
+.canvas-action.primary.active {
+  background: var(--brand-press);
+  color: #fff;
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.35);
+}
+
+.canvas-action:disabled {
+  opacity: 0.55;
+}
+
+.count-badge {
+  background: var(--brand);
+  animation: badge-pop 260ms var(--ease-spring);
+}
+
+.canvas-action.active .count-badge {
+  background: var(--brand);
+  color: #fff;
+}
+
+@keyframes badge-pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
+/* ---------- small icon buttons (close, collapse): 28 px target */
+
+.icon-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  color: var(--muted-ink);
+}
+
+.icon-btn:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* ---------- popups: one surface, one entrance */
+
+.ask-box,
+.quiz-card,
+.canvas-overlay,
+.debug-panel {
+  border-color: var(--line);
+  box-shadow: var(--shadow-lg);
+}
+
+.ask-box {
+  border-radius: var(--r-lg);
+  transform-origin: top left;
+  animation: pop-in var(--t-med) var(--ease-out);
+}
+
+.ask-header {
+  padding: 6px 6px 6px 14px;
+  border-bottom-color: var(--line-soft);
+}
+
+.ask-header:active {
+  cursor: grabbing;
+}
+
+.ask-messages {
+  padding: 10px 14px;
+}
+
+.ask-msg.user {
+  background: var(--brand-soft);
+  border-radius: 12px 12px 4px 12px;
+  padding: 7px 11px;
+}
+
+.ask-msg.streaming:not(:has(.ask-tool))::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--brand);
+  animation: caret 1s steps(2, start) infinite;
+}
+
+@keyframes caret {
+  to {
+    visibility: hidden;
+  }
+}
+
+.ask-input {
+  padding: 8px 10px 10px;
+  gap: 6px;
+}
+
+.ask-input textarea {
+  border-color: var(--line);
+  border-radius: 10px;
+  padding: 7px 10px;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.ask-input textarea:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(75 63 214 / 0.14);
+}
+
+.send-btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--brand);
+  font-weight: 600;
+}
+
+.send-btn:hover:not(:disabled) {
+  background: var(--brand-hover);
+}
+
+.send-btn:active:not(:disabled) {
+  background: var(--brand-press);
+  transform: translateY(1px);
+}
+
+.mic-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.mic-btn:hover:not(:disabled) {
+  background: var(--brand-softer);
+}
+
+.ask-bubble {
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast);
+  animation: pop-in var(--t-med) var(--ease-spring);
+}
+
+.ask-bubble:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 16px rgb(40 30 120 / 0.3);
+}
+
+.ask-placing-hint {
+  background: rgb(29 29 31 / 0.92);
+  backdrop-filter: blur(6px);
+  padding: 8px 14px;
+  box-shadow: var(--shadow-md);
+  animation: hint-in var(--t-med) var(--ease-out);
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+/* quiz cards carry their zoom in `transform`: animate only opacity and translate */
+.quiz-card {
+  border-radius: var(--r-md);
+  animation: rise-in 260ms var(--ease-out);
+}
+
+.quiz-choice {
+  padding: 8px 12px;
+}
+
+.quiz-choice:hover:not(:disabled) {
+  background: var(--brand-softer);
+}
+
+.quiz-choice:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.quiz-input:focus {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgb(75 63 214 / 0.14);
+}
+
+/* offers: hand-written note; accept is the primary action */
+.offer-actions button {
+  min-height: 30px;
+  padding: 4px 12px;
+}
+
+.offer-accept:hover {
+  background: #155ea3;
+  border-color: #155ea3;
+}
+
+.offer-dismiss:hover {
+  background: #f3f6fa;
+  color: var(--ink);
+}
+
+.offer-actions button:active {
+  transform: translateY(1px);
+}
+
+.canvas-overlay {
+  border-radius: var(--r-md);
+  padding: 14px 18px;
+  animation: rise-in var(--t-med) var(--ease-out);
+}
+
+.badge {
+  padding: 3px 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---------- side panels */
+
+.history-panel {
+  border-left-color: var(--line);
+  background: #fbfbfd;
+  animation: panel-in 220ms var(--ease-out);
+}
+
+.history-header {
+  padding: 14px 12px 10px 16px;
+}
+
+.history-header h3 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.history-item,
+.topic,
+.decision {
+  border-color: var(--line);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+
+.history-item:hover,
+.topic:hover,
+.decision:hover {
+  border-color: #d6d4ea;
+  box-shadow: var(--shadow-sm);
+}
+
+.history-goto:hover {
+  color: var(--brand-hover);
+  text-decoration: underline;
+}
+
+.history-delete:hover {
+  text-decoration: underline;
+}
+
+.link-button:hover {
+  color: var(--brand-hover);
+}
+
+/* ---------- shared entrances */
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    translate: 16px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-box,
+  .ask-bubble,
+  .ask-placing-hint,
+  .quiz-card,
+  .canvas-overlay,
+  .history-panel,
+  .count-badge,
+  .offer,
+  .decision {
+    animation: none;
+  }
+  .ask-msg.streaming::after {
+    animation: none;
+  }
+}
