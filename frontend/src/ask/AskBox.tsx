@@ -34,6 +34,19 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
     },
   })
 
+  // opened by the voice shortcut: start listening as soon as the box is up
+  // (next tick, so StrictMode's mount-unmount-mount in dev does not abort the recording)
+  const startSpeech = speech.start
+  useEffect(() => {
+    if (useThreads.getState().voiceId !== thread.id) return
+    const timer = window.setTimeout(() => {
+      if (!useThreads.getState().takeVoice(thread.id)) return
+      typedRef.current = ''
+      startSpeech()
+    })
+    return () => window.clearTimeout(timer)
+  }, [thread.id, startSpeech])
+
   function toggleMic() {
     if (speech.listening) {
       speech.stop()
@@ -60,7 +73,11 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === ' ' && e.shiftKey && (e.metaKey || e.ctrlKey) && speech.supported) {
+      // the voice shortcut inside a box: talk in this box (again: stop and send)
+      e.preventDefault()
+      if (!busy || speech.listening) toggleMic()
+    } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       submit()
     } else if (e.key === 'Escape') {

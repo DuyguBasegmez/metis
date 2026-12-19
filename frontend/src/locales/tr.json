@@ -14,7 +14,7 @@
   },
   "ask": {
     "button": "Sor",
-    "button_title": "Soru kutusu aç (Shift+Boşluk imlecin olduğu yere açar). Bir şey seçiliyse yanına açılır ve seçim soruya eklenir.",
+    "button_title": "Soru kutusu aç (Shift+Boşluk imlecin olduğu yere açar, ⌘/Ctrl+Shift+Boşluk sesli sorar). Bir şey seçiliyse yanına açılır ve seçim soruya eklenir.",
     "placing_hint": "Sorunu sormak istediğin yere tıkla (Esc ile vazgeç)",
     "title": "Metis'e sor",
     "placeholder": "Ne sormak istersin? (Enter ile gönder)",
@@ -30,7 +30,7 @@
     "attached_other": "{{count}} çizim eklendi",
     "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek",
     "voice": {
-      "start": "Sesli sor (konuşman bitince soru kendiliğinden gönderilir)",
+      "start": "Sesli sor: ⌘/Ctrl+Shift+Boşluk (konuşman bitince soru kendiliğinden gönderilir)",
       "stop": "Dinlemeyi bitir ve gönder",
       "listening": "Dinliyorum… Susunca gönderirim. Vazgeçmek için Esc.",
       "error": {
