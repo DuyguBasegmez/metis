@@ -15,7 +15,7 @@ Hazır hesap gerekmiyor: giriş ekranında **Kayıt ol** sekmesinden e-posta ve 
 
 Öğrenci ders notuyla çalışırken bir yere takıldığında soruyu bir yapay zekâya sormak için ekran görüntüsü alıyor, bağlamı baştan anlatıyor ve gelen cevap notundan kopuk kalıyor. AI, öğrencinin kendi çözümünde nerede hata yaptığını da güvenilir biçimde söyleyemiyor.
 
-**Metis**'te PDF, öğrencinin el yazısı (ya da klavyeyle yazdığı) notları ve AI öğretmen **aynı sonsuz tuvalde** duruyor. Metis sayfada ne olduğunu bilir: cevabı notun içinde gösterir (ilgili sayfaya gider, tanımı vurgular, kenara el yazısıyla not düşer), öğrencinin çözümünü **sembolik doğrulayıcıyla** satır satır kontrol eder ve hatalı satırı işaretler. Ne zaman yardım edeceğine de kendisi karar verir; öğrencinin neyi bildiğini kanıtlarıyla birlikte takip eder ve ona göre test sorar.
+**Metis**'te PDF, öğrencinin el yazısı (ya da klavyeyle yazdığı) notları ve AI öğretmen **aynı sonsuz tuvalde** duruyor. Metis sayfada ne olduğunu bilir: cevabı notun içinde gösterir (ilgili sayfaya gider, tanımı vurgular, kenara el yazısıyla not düşer), öğrencinin çözümünü **sembolik doğrulayıcıyla** satır satır kontrol eder ve hatalı satırı işaretler. Ne zaman yardım edeceğine de kendisi karar verir; öğrencinin neyi bildiğini kanıtlarıyla birlikte takip eder ve ona göre test sorar. Belgenin tamamını, içindeki resim ve grafiklerle birlikte bilir; her öğrencinin nasıl öğrendiğini de kendisi fark edip anlatımını ona göre değiştirir.
 
 ## Agentic Mimari
 
@@ -32,7 +32,7 @@ Metis tek bir prompt'tan metin döndürmez. **İki hızlı bir sistemdir:** her 
   1. **Olay alınır:** öğrencinin sorusu ya da davranış olayı (sayfada takılma, el yazısı bloğunu bitirme, test cevabı), görünen sayfalar ve ekran görüntüsüyle.
   2. **Kapı karar verir (System 1):** kurallar + Jev → sessiz kal / tuvalde teklif / hemen yardım. Karar gerekçesiyle günlüğe yazılır.
   3. **Tutor araçlarla çalışır (System 2):** belge haritasına bakar, doğru sayfaya gider, metni ya da şekli işaretler, çözümü kontrol eder, test üretir. Komutlar SSE ile canlı akar.
-  4. **Sonuç doğrulanır:** kırmızı işaret yalnızca SymPy "yanlış" derse; değişmez katmanı her araç çağrısını denetler.
+  4. **Sonuç doğrulanır:** kırmızı işaret yalnızca SymPy "yanlış" derse; değişmez katmanı tuvale giden her komutu denetler.
   5. **Öğrenci modeli güncellenir:** test ve kontrol sonuçları kanıt olur (BKT, hata hipotezleri).
   6. **Metis kendini değerlendirir:** tur sonrası yansıtma, bu öğrencide neyin işe yaradığını kanıtıyla not eder; sonraki turlar buna göre şekillenir.
 
@@ -148,15 +148,12 @@ Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun,
 | Suite | Set | Result |
 |---|---|---|
 | Verifier (typed lines) | 27 solutions, 16 with a planted error | first-error localisation **100 %** · false red marks **0 %** · unverified lines 2 % · p50 9 ms |
-| Check my work + ablation | – | skipped: hooks transcribe_lines / vision_only_first_error missing (B) |
-| Trigger gate | – | skipped: hook trigger_decision missing (B) |
-| Hint quality | – | skipped: hook generate_hint missing (B) |
+| Check my work + ablation | 27 handwritten-style solution images | first-error localisation **100 %** · false red marks **0 %** (vision + Verifier; the vision-only ablation also localised every error here, but cannot vouch for a red mark) |
+| Trigger gate | 20 labelled scenarios | Jev + rules agree with labels **95 %** · p50 **131 ms** (asking the Tutor instead: 1553 ms) |
+| Hint quality | – | not run: the judge needs a direct Anthropic API key |
 <!-- EVAL:END -->
 
-Tablo dışı ölçümler (bağlantılar eklendikten sonra, Claude Haiku 5.5 ile):
-
-- **Tetikleyici kapı** (20 senaryo): Jev + kurallar etiketlerle **%95** uyumlu; karar süresi p50 **131 ms** (aynı kararı Tutor'a sormak 1553 ms).
-- **El yazısı kontrolü** (27 sentetik çözüm görseli): ilk hatanın yeri **%100** doğru, yanlış kırmızı işaret **%0**.
+Model ölçümleri Claude Haiku 5.5 ile alındı.
 
 
 ## Arayüz
@@ -243,7 +240,6 @@ Arayüz insan-bilgisayar etkileşimi (HCI) ilkeleri gözetilerek tasarlandı. Or
 
 - **Şekiller:** Metis PDF'teki resim ve grafikleri bulup gösterebilir, ama işaret kaba: şeklin tamamı ya da dokuzda biri (3×3 ızgara); asıl noktayı yanına yazdığı notla söyler. Devre şeması gibi yeni şemaları kendisi çizemez; taranmış sayfalarda şekiller bulunamayabilir.
 - **Test kartları** tarayıcıda (localStorage) saklanır: başka bir cihazdan açınca görünmez. Öğrenci modeli ve sohbet geçmişi ise sunucuda.
-- **Eval:** Yukarıdaki tablo, model bağlantıları (hooks) eklenmeden önceki bir çalıştırmadan; bu yüzden check-my-work, tetikleyici ve ipucu satırları "atlandı" görünüyor. Bağlantılar artık var; bu setlerin ayrı ölçümleri tablonun altında. İpucu kalitesi seti hakem olarak doğrudan Anthropic API anahtarı ister.
 - **Tuvaldeki matematik** düz metin olarak yazılır (√, ², ≠ gibi semboller destekli); kesir ve matris gibi LaTeX yapıları yalnızca sorma kutusunda görüntülenir.
 - **Matematik kontrolü** cebirsel adımlar içindir; türev/integral gösterimi okunur ama "doğrulanamadı" (turuncu) olarak işaretlenir, asla kırmızı değil.
 - En iyi deneyim masaüstü ya da kalemli tablette; arayüz şimdilik yalnızca Türkçe.
