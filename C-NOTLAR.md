@@ -1,7 +1,21 @@
 # C'den ekibe notlar: contract farkları ve istekler
 
-Branch: `c/ingest-learner-verifier`. Contract (`SCOPE-v2.md` §4) ile farklar ve her kişiden beklenenler.
+Ekibe iletilecek her şey **sadece bu dosyada**. Contract (`SCOPE-v2.md` §4) ile farklar ve her kişiden beklenenler burada; başka bir yeri okumaya gerek yok.
 Bir maddeyi konuştuktan sonra ✅ koyalım.
+
+## Durum özeti (C)
+| Alan | Durum |
+|---|---|
+| PDF yükleme, sayfa PNG'leri, kelime kutuları, scene API | ✅ canlıda |
+| Learner model (BKT, kanıt, hipotez) | ✅ |
+| Verifier (SymPy sandbox) | ✅ canlıda |
+| Eval runner + `GET /api/eval` | ✅ verifier suite'i çalışıyor; diğerleri B'nin hook'larını bekliyor |
+| El yazısı seti | ✅ 27 sentetik görsel; gerçek örnekler bekleniyor |
+| Deploy + güvenlik | ✅ https://group7.gdgoncampusyu.com |
+| `ANTHROPIC_API_KEY` | ⏳ anahtar sorunu var, sunucuda henüz boş |
+| README, demo PDF, yedek video | ⏳ |
+
+- [ ] **Branch `c/ingest-learner-verifier` main'e alınacak** (Duygu PR açar). A ve B upload/verifier/learner'ı ancak bundan sonra kullanabilir.
 
 ---
 
@@ -48,6 +62,8 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 - [ ] **Yeni endpoint `GET /api/eval`** → `{ts: str, table_md: str, results: dict}`. Kod hazır (`app/api/eval.py`). §4.3 listesine eklenmeli, istersen `EvalReport` modeli olarak `contracts/models.py`'ye konup TS tipine export edilebilir.
 
 ### Diğer
+- [ ] **API anahtarı şu an yok/sorunlu.** Anahtar boşken agent çökmemeli: `/api/chat` 202 dönebilir ama stream'e anlaşılır bir `error` olayı gitmeli ("AI şu an kullanılamıyor"). **Sahte/sabit AI cevabı koyma**: kurallar bunu puan kaybı sayıyor. Anahtar gelince sadece sunucudaki `.env` doldurulup `docker compose up -d backend` yapılacak, kod değişmeyecek.
+- [ ] **Eval hook'larını test edebilirsin:** `backend/eval/data/handwritten/syn-*.png` altında 27 sentetik el yazısı görseli var. `transcribe_lines` yazınca `cd backend && uv run python -m eval.run --suite check_my_work` ile hemen dene.
 - [ ] **`.env` anahtar adı uyuşmuyor:** `.env` dosyasında `LLM_API_KEY` var, `config.py` ise `ANTHROPIC_API_KEY` okuyor. Sponsor anahtarı farklı bir base URL istiyorsa o da `config.py`'ye eklenmeli.
 
 ---
@@ -64,7 +80,7 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ## Ekip (herkes)
 
-- [ ] **Herkes ~7 el yazısı çözüm** yazmalı (toplam 15 hatalı + 5 doğru). Talimat: `backend/eval/data/handwritten/README.md`.
+- [ ] **Gerçek el yazısı örnekleri:** Uçtan uca suite şimdilik 27 **sentetik** görselle (el yazısı fontları) çalışıyor, ama bunlar gerçek el yazısından daha düzgün ve tabloda ayrı satırda raporlanıyor. Slayttaki asıl sayı için herkes birkaç gerçek çözüm yazsın (hedef toplam 15 hatalı + 5 doğru). Talimat: `backend/eval/data/handwritten/README.md`.
 - [ ] **Trigger senaryolarının etiketlerini gözden geçirin:** `backend/eval/data/trigger_scenarios.json`. 20 senaryoyu ben taslak olarak etiketledim, plan ekibin etiketlemesini istiyor.
 - [ ] **Verifier skoru (%100 / %0 yanlış kırmızı) yalnız başına sunulmasın:** o set verifier'ı yazarken hazırlandı. Slayttaki asıl sayı, el yazısı setinde "vision + Verifier" ile "sadece vision" karşılaştırması.
 
