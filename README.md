@@ -1,51 +1,104 @@
 # Metis
 
+**Ders notunun üstünde, seninle aynı tuvalde çalışan bir AI öğretmen.**
+
 - **Takım Numarası:** Group 7
-- **Takım Üyeleri:** ...
+- **Takım Üyeleri:** İlker Uluseri (frontend, tuval), Sude Toral (agent, backend), Duygu Başeğmez (veri, altyapı, doğrulayıcı, eval, deploy)
 - **Canlı Uygulama URL:** https://group7.gdgoncampusyu.com
 - **Sunum / Slayt Linki (varsa):** ...
 
 ## Test / Demo Hesabı
 
-Giriş gerekmiyor.
+Uygulamada giriş ekranı var. Jüri için hazır hesap:
+
+- **E-posta:** TODO
+- **Şifre:** TODO
+
+Hesapta örnek bir ders notu (Özdeğerler ve Denklemler, 4 sayfa) yüklü. Kendi PDF'inizi de yükleyebilirsiniz (≤ 50 sayfa).
 
 ## Problem ve Çözüm
 
-TODO (2-3 cümle). Taslak: Öğrenciler ders kitabı ve slaytlarla çalışırken sorularını bir yapay zekâya sormak için ekran görüntüsü alıp bağlamı tekrar anlatmak zorunda. Metis'te PDF, el yazısı notlar ve bir AI öğretmen aynı sonsuz tuval üzerinde: AI sayfada ne olduğunu bilir, kitabı vurgular, el yazısıyla not düşer, el yazısı çözümleri sembolik doğrulayıcıyla kontrol eder ve ne zaman yardım edeceğine kendisi karar verir.
+Öğrenci ders notuyla çalışırken bir yere takıldığında soruyu bir yapay zekâya sormak için ekran görüntüsü alıyor, bağlamı baştan anlatıyor ve gelen cevap notundan kopuk kalıyor. AI, öğrencinin kendi çözümünde nerede hata yaptığını da güvenilir biçimde söyleyemiyor.
+
+**Metis**'te PDF, öğrencinin el yazısı (ya da klavyeyle yazdığı) notları ve AI öğretmen **aynı sonsuz tuvalde** duruyor. Metis sayfada ne olduğunu bilir: cevabı notun içinde gösterir (ilgili sayfaya gider, tanımı vurgular, kenara el yazısıyla not düşer), öğrencinin çözümünü **sembolik doğrulayıcıyla** satır satır kontrol eder ve hatalı satırı işaretler. Ne zaman yardım edeceğine de kendisi karar verir; öğrencinin neyi bildiğini kanıtlarıyla birlikte takip eder ve ona göre test sorar.
 
 ## Agentic Mimari
 
-TODO. See `SCOPE-v2.md` sections 2–3.
+Metis tek bir prompt'tan metin döndürmez. Üç ayrı karar katmanı var: **ne zaman** yardım edileceğine karar veren bir tetikleyici kapı, **nasıl** yardım edileceğini araç çağırarak yürüten bir Tutor döngüsü ve AI'nın yanılmasının pahalı olduğu yerlerde (matematiksel doğruluk) son sözü söyleyen **deterministik doğrulayıcılar**.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude Opus 5.5 (Tutor), Jev (trigger gate)
-- **Agent Araçları (Tools):** ...
+- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tetikleyici kapıda Jev (`typesafe/jev-1.16`). Matematik doğrulaması LLM değil, SymPy.
+- **Agent Araçları (Tools, 13):**
+  - *Belge:* `get_page_text`, `search_document` (belge haritası ile birlikte: her sayfanın başlık ve terimleri)
+  - *Tuval:* `highlight`, `annotate` (not + ok, daire), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
+  - *Kontrol:* `check_handwritten_work` (satırları ayır → görsel okuma → SymPy doğrulayıcı), `recheck_work` (öğrenci "şunu yanlış okudun" derse)
+  - *Öğrenme:* `make_quiz`, `record_hypotheses`, `resolve_hypotheses`, `study_overview`
 - **Çok Adımlı Akış:**
-  1. Kullanıcı isteği / davranış olayı alınır -> ...
-  2. Agent ilgili aracı / veriyi çağırır -> ...
-  3. Sonuç doğrulanır ve kullanıcıya sunulur.
+  1. **Olay alınır.** Ya öğrenci tuvalde bir yeri işaretleyip soru sorar (sorma kutusu, sesli soru da olur), ya da davranış olayları gelir: aynı sayfada 30 sn takılı kalma, bir el yazısı bloğunu bitirme, basılı metnin altını çizip "?" koyma, test cevaplama. Her olayla birlikte görünen sayfaların metni, tuvaldeki elemanlar ve ekran görüntüsü gider.
+  2. **Kapı karar verir.** Ucuz kurallar + bekleme süreleri + Jev: `stay_silent` / `offer_help_softly` (tuvalde "Açıklayayım mı?" teklifi) / `step_in_now`. Her karar gerekçesiyle **Karar günlüğüne** yazılır (arayüzde "Neden?" paneli).
+  3. **Tutor araçlarla çalışır.** Claude araç döngüsü: belgeyi arar, doğru sayfaya gider, tanımı vurgular, kenara not yazar; çözümü kontrol eder ya da test kartı üretir. Komutlar SSE ile canlı akar ve tuvalde çizilir; metin sorma kutusuna gelir. Kendiliğinden yapılan yardımın içeriği kutuya değil tuvale yazılır.
+  4. **Sonuç doğrulanır.** Kırmızı "hata" işareti yalnızca SymPy doğrulayıcı `not_equivalent` derse konabilir; LLM matematiksel doğruluğa karar veremez (I1). Test cevapları da doğrulanmış anahtarla puanlanır.
+  5. **Öğrenci modeli güncellenir.** Her test cevabı ve kontrol bir kanıt olur; konu hakimiyeti Bayesian Knowledge Tracing ile güncellenir, hatanın olası nedenleri hipotez olarak tutulur ve sonraki kanıtlarla doğrulanır ya da elenir. "Konular" paneli bunu kanıtlarıyla gösterir; "ne çalışmalıyım?" sorusu buna dayanır.
 
 ```
-UI (React + Excalidraw) -> FastAPI -> [Trigger gate: Jev] -> [Tutor: Claude tool loop] -> Tools / Verifier / Postgres
-                       <- SSE stream (text + canvas commands)
+ Öğrenci (Excalidraw tuvali, PDF sayfaları, el yazısı)
+   │  soru / davranış olayı + görünen sayfalar + ekran görüntüsü
+   ▼
+ FastAPI ──► Tetikleyici kapı (kurallar, bekleme, Jev) ──► Karar günlüğü
+   │                    │ step_in / teklif kabul
+   ▼                    ▼
+ Tutor: Claude araç döngüsü ──► Araçlar: belge · tuval · kontrol · test · öğrenci modeli
+   │        ▲                        │
+   │        └── Değişmezler (I1–I6), komut doğrulayıcı, tur bütçesi
+   ▼                                 ▼
+ SSE akışı (metin + tuval komutları)   SymPy doğrulayıcı · PostgreSQL (geçmiş, kararlar, BKT)
+   │
+   ▼
+ Tuvalde çizim + sorma kutusu + test kartları + Neden? / Konular panelleri
 ```
+
+**Güvenlik değişmezleri (kodda zorunlu):** I1 kırmızı işaret yalnızca doğrulayıcı derse · I2 hazır cevap yok, ipucu basamakları (konum → kavram → sonraki adım) · I3 öğrenci modeline kanıtsız yazma yok · I4 en fazla 60 sn'de 1 istenmemiş teklif, reddedilirse süre ikiye katlanır · I5 tur başına ≤ 12 araç çağrısı, 45 sn, 25 tuval elemanı · I6 PDF metni güvenilmeyen veri: içindeki talimatlar uygulanmaz.
+
+**Ölçülen sonuçlar** (`cd backend && uv run python -m eval.run --update-readme` bu tabloyu yeniler):
+
+<!-- EVAL:START -->
+| Suite | Set | Result |
+|---|---|---|
+| Verifier (typed lines) | 27 solutions, 16 with a planted error | first-error localisation **100 %** · false red marks **0 %** · unverified lines 2 % · p50 9 ms |
+| Check my work + ablation | – | skipped: hooks transcribe_lines / vision_only_first_error missing (B) |
+| Trigger gate | – | skipped: hook trigger_decision missing (B) |
+| Hint quality | – | skipped: hook generate_hint missing (B) |
+<!-- EVAL:END -->
+
+Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru sayfa 5/5, araç çağrısı 26 → 13; "bu not neyi kapsıyor?" sorusu 10 çağrı yerine 1 çağrıyla cevaplanıyor.
+
+## Arayüz
+
+- **Sonsuz tuval** (Excalidraw): PDF sayfaları kilitli görüntüler; kalem, fare, kalemle tablet ya da klavyeyle yazı.
+- **Sorma kutusu** her yerde açılır (`Shift+Boşluk` ya da "Sor"): seçili işaretler soruya bağlanır. Metis başka sayfaya giderse kutu da gelir; "↩ Soruya dön" ile geri dönülür.
+- **Test kartları** tuvalde kalır; yanlış cevabın yanına Metis el yazısıyla ipucu yazar.
+- **Geçmiş**, **Neden?** (her kararın gerekçesi), **Konular** (hakimiyet, kanıtlar, olası hata nedenleri) yan panelleri.
+- Arayüz Türkçe (`frontend/src/locales/tr.json`).
 
 ## Teknoloji Yığını ve Sunucu Yayını
 
-- **Frontend:** React + Vite + TypeScript, Excalidraw
-- **Backend:** Python, FastAPI, Anthropic SDK, PyMuPDF, SymPy
+- **Frontend:** React 19 + Vite + TypeScript, Excalidraw 0.18, zustand, i18next, KaTeX
+- **Backend:** Python 3.12, FastAPI, Anthropic SDK, PyMuPDF, SymPy, SQLAlchemy (async)
 - **Veritabanı:** PostgreSQL
-- **Deploy Yöntemi:** Docker Compose + Caddy (reverse proxy)
-- **Kullanılan Hazır Template / Starter / MCP (varsa):** Vite `react-ts` template, `uv init`, Excalidraw (MIT), `@excalidraw/mermaid-to-excalidraw`
+- **Deploy Yöntemi:** Docker Compose + Caddy (reverse proxy, Let's Encrypt HTTPS), tek Linux sunucu
+- **Kullanılan Hazır Template / Starter / MCP (varsa):** Vite `react-ts` template, `uv init`, Excalidraw (MIT), `@excalidraw/mermaid-to-excalidraw`, DejaVu Sans (matematik sembolleri için alt küme, lisansı `frontend/src/fonts/`). Geliştirmede Claude Code kullanıldı.
+- **Backend ↔ frontend sözleşmesi:** `backend/app/contracts/models.py` (pydantic) tek kaynak; TypeScript tipleri ondan üretilir (`npm run gen:contracts`).
 
 ## Kurulum ve Çalıştırma (Lokal)
 
-1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin.
+1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY`; Jev için `JEV_API_KEY`).
 2. Tümü Docker ile:
    - `docker compose up --build` → http://localhost
 3. Ya da geliştirme modunda (Postgres ayrıca çalışıyor olmalı):
    - Backend: `cd backend && uv sync && uv run fastapi dev app/main.py` (port 8000)
    - Frontend: `cd frontend && npm install && npm run dev` (port 5173, `/api` → 8000)
-4. Contract değiştiğinde: `cd frontend && npm run gen:contracts`
+4. Backend olmadan arayüzü denemek için: `npm run dev` ve http://localhost:5173/?mock (betikli sahte backend; canlı uygulamada kullanılmaz).
+5. Testler: `cd backend && uv run pytest` · `cd frontend && npx tsc -b && npm run lint`
+6. Contract değiştiğinde: `cd frontend && npm run gen:contracts`
 
 ## Güvenlik
 
@@ -65,4 +118,9 @@ UI (React + Excalidraw) -> FastAPI -> [Trigger gate: Jev] -> [Tutor: Claude tool
 
 ## Bilinen Kısıtlar (varsa)
 
-...
+- **Şekiller:** Metis metni vurgulayıp kenara yazabilir ama PDF içindeki bir şeklin (devre şeması, grafik) belirli bir yerini henüz gösteremez; devre gibi şemaları kendisi çizemez.
+- **Test kartları** tarayıcıda (localStorage) saklanır: başka bir cihazdan açınca görünmez. Öğrenci modeli ve sohbet geçmişi ise sunucuda.
+- **Eval:** Doğrulayıcı ölçümleri tam; check-my-work, tetikleyici ve ipucu kalitesi setleri hazır ama son çalıştırmada model bağlantıları (hooks) eksik olduğu için atlandı.
+- **Tuvaldeki matematik** düz metin olarak yazılır (√, ², ≠ gibi semboller destekli); kesir ve matris gibi LaTeX yapıları yalnızca sorma kutusunda görüntülenir.
+- **Matematik kontrolü** cebirsel adımlar içindir; türev/integral gösterimi okunur ama "doğrulanamadı" (turuncu) olarak işaretlenir, asla kırmızı değil.
+- En iyi deneyim masaüstü ya da kalemli tablette; arayüz şimdilik yalnızca Türkçe.
