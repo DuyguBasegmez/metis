@@ -12,6 +12,7 @@ from app.agent.invariants import CommandValidator, ElementBudget, VerifiedMistak
 from app.agent.llm import AnthropicLLM, llm_configured
 from app.agent.mock_tutor import MockTutor
 from app.agent.tutor import Tutor
+from app.agent.trigger import TriggerGate
 from app.agent.turns import TurnManager
 from app.agent.unavailable import UnavailableTutor
 from app.config import settings
@@ -55,3 +56,4 @@ elif settings.mock_tutor:
 else:
     tutor = UnavailableTutor()
 turns = TurnManager(hub, tutor, decisions)
+gate = TriggerGate(turns, decisions, docs)

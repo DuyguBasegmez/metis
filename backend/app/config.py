@@ -15,7 +15,9 @@ class Settings(BaseSettings):
     effort: str = "medium"
     # Frontend development only: without an LLM key, replay the SCOPE 4.5 example turn instead of
     # returning "AI unavailable". Never set on the server: canned AI answers cost points.
-    mock_tutor: bool = False  # output_config.effort: low | medium | high | xhigh | max
+    mock_tutor: bool = False
+    # Seconds on one page before the gate offers help (SCOPE 3). 240 for real use; ~30 for a demo.
+    proactive_dwell_s: float = 240.0  # output_config.effort: low | medium | high | xhigh | max
 
 
 settings = Settings()
