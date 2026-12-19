@@ -37,6 +37,16 @@
 		}
 	}
 
+	# METIS_LOCKED=on in the server's .env hides the app behind a black "I see you :)" page;
+	# /api stays up (deploy health check). Unlock: set it to off, then `docker compose up -d web`.
+	@locked expression `{env.METIS_LOCKED} == "on"`
+	handle @locked {
+		header Cache-Control "no-store"
+		root * /etc/caddy/locked
+		rewrite * /index.html
+		file_server
+	}
+
 	handle {
 		root * /srv
 		try_files {path} /index.html
