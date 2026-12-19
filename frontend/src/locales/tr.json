@@ -196,6 +196,7 @@
       "password_blank": "Şifre sadece boşluktan oluşamaz.",
       "signout_failed": "Çıkış yapılamadı, bağlantını kontrol edip tekrar dene."
     },
+    "back": "Ana sayfa",
     "show_password": "Göster",
     "hide_password": "Gizle"
   },
@@ -259,6 +260,135 @@
       "verified": "Doğrulandı: eşdeğer",
       "note_1": "Harika, doğru!",
       "note_2": "Bir de sağlama?"
+    },
+    "page": {
+      "nav": {
+        "how": "Nasıl çalışır",
+        "features": "Özellikler",
+        "trust": "Güven",
+        "signin": "Giriş yap",
+        "start": "Ücretsiz başla",
+        "menu": "Bölümler"
+      },
+      "hero": {
+        "eyebrow": "PDF'lerin için yapay zekâ destekli çalışma tahtası",
+        "typed_prefix": "Metis kitabını okur ve",
+        "typed": [
+          "ilgili satırı vurgular.",
+          "çözümünü kontrol eder.",
+          "kenara not düşer.",
+          "seni kısa bir testle yoklar.",
+          "takıldığını fark eder."
+        ],
+        "cta": "Ücretsiz başla",
+        "try": "Hesap açmadan dene",
+        "note": "Kart bilgisi gerekmez · Bir dakikada hazırsın"
+      },
+      "problem": {
+        "title": "Tanıdık geldi mi?",
+        "sub": "Bir yapay zekâya ders kitabından soru sormanın bugünkü hâli:",
+        "old": [
+          "Ekran görüntüsü al",
+          "Sohbete yapıştır",
+          "Bağlamı baştan anlat",
+          "Cevabı deftere geri taşı"
+        ],
+        "new_label": "Metis'te",
+        "new": "Takıldığın yerde, sayfanın üstünde sor. Metis sayfada ne olduğunu zaten biliyor."
+      },
+      "how": {
+        "kicker": "Nasıl çalışır",
+        "title": "Dört adımda sayfadan anlamaya",
+        "steps": [
+          {
+            "title": "PDF'ini yükle",
+            "body": "Ders kitabı, slayt ya da çalışma kâğıdı. Sayfalar sonsuz bir tahtaya serilir; üzerine kalemle yazabilir, çizebilirsin."
+          },
+          {
+            "title": "Takıldığın yerde sor",
+            "body": "Yazarak ya da sesli sor. Bir formülü daire içine alıp Shift+Boşluk'a bas: soru kutusu tam orada açılır, işaretlediğin yer de soruya eklenir."
+          },
+          {
+            "title": "Metis tahtada anlatır",
+            "body": "Kitabın ilgili satırını vurgular, kenara el yazısıyla not düşer, gerekirse şema çizer ve seni doğru sayfaya götürür."
+          },
+          {
+            "title": "Kontrol eder, test eder",
+            "body": "El yazısı çözümünü satır satır sembolik doğrulayıcıyla kontrol eder. Kısa testlerle neyi oturttuğunu, neye tekrar bakman gerektiğini takip eder."
+          }
+        ],
+        "scene": {
+          "ask": "Bu nereden geldi?",
+          "note": "tanım burada!",
+          "verified": "Doğrulandı"
+        }
+      },
+      "demo": {
+        "kicker": "Bir bakışta",
+        "title": "Cevap, sorduğun yerde ve kitabın üstünde",
+        "sub": "Cevaplar ayrı bir sohbet penceresinde kaybolmaz. Soru kutusu sorduğun yerde durur, Metis ilgili satırı sayfada gösterir.",
+        "window": "Türev · s. 12",
+        "ask_title": "Metis'e sor",
+        "question": "Bu formül nereden geldi?",
+        "thinking": "Düşünüyor…",
+        "answer": "Bir önceki satırdaki tanımdan: türev, değişimin anlık hızıdır. Sayfada sarıyla vurguladım. Önce oradan başlayalım, sonra formüle dönelim.",
+        "note": "tanım burada!"
+      },
+      "features": {
+        "kicker": "Özellikler",
+        "title": "Bir öğretmenin yapacağı her şey, sayfanın üzerinde",
+        "items": [
+          {
+            "title": "Kitabın üzerinde anlatır",
+            "body": "Cevabı ayrı bir pencereye değil, sayfaya yazar: vurgular, oklar, kenar notları ve şemalar."
+          },
+          {
+            "title": "Matematiğe doğrulayıcı karar verir",
+            "body": "Bir satırı yanlış diye işaretleme kararı dil modelinin tahmini değil, sembolik doğrulayıcının sonucudur."
+          },
+          {
+            "title": "Takıldığını fark eder",
+            "body": "Bir sayfada uzun süre kalırsan araya dalmadan, nazikçe yardım teklif eder. Ne zaman konuşacağına ayrı bir karar modeli karar verir."
+          },
+          {
+            "title": "Sana göre kısa testler",
+            "body": "Sorular senin sayfandaki cümlelere dayanır, zorluğu seviyene göre ayarlanır. Yanlışta cevabı değil, ipucunu verir."
+          },
+          {
+            "title": "Neyi bildiğini, nedeniyle gösterir",
+            "body": "Konular panelinde zorlandığın konuları, “Neden?” panelinde Metis'in her kararının gerekçesini görürsün."
+          },
+          {
+            "title": "Hepsini PDF olarak indir",
+            "body": "Kendi notların, Metis'in yazdıkları, soru kutuların ve çözdüğün testler tek bir PDF'te."
+          }
+        ]
+      },
+      "trust": {
+        "kicker": "Güven",
+        "title": "Belgen senin. Kişisel bilgilerin modele gitmez.",
+        "items": [
+          {
+            "title": "Kişisel bilgiler gizlenir",
+            "body": "E-posta, telefon, TC kimlik no, IBAN ve kart numaraları belge işlenirken karartılır; modele hiç gönderilmez."
+          },
+          {
+            "title": "Gizli talimatlar ayıklanır",
+            "body": "Beyaz üstüne beyaz yazı, görünmez karakterler ve “önceki talimatları yok say” gibi tuzaklar Metis'in okuduğu metinden çıkarılır."
+          },
+          {
+            "title": "Zararlı içerik temizlenir",
+            "body": "PDF'teki JavaScript, gömülü dosyalar ve otomatik eylemler temizlenir; temizliği doğrulanamayan belge hiç saklanmaz."
+          }
+        ]
+      },
+      "cta": {
+        "title": "Bir sonraki çalışma oturumun Metis'le başlasın.",
+        "sub": "Hesabını aç, ilk PDF'ini yükle, takıldığın ilk yerde sor.",
+        "start": "Ücretsiz başla",
+        "signin": "Zaten hesabım var"
+      },
+      "footer": "GDG Agentic Hackathon için Grup 7 tarafından geliştirildi."
     }
   }
 }

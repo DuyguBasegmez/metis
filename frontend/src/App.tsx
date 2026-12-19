@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getDecisions, getDocument, getHealth } from './api/client'
 import { AuthScreen } from './auth/AuthScreen'
+import { Landing } from './landing/Landing'
 import { useAuth } from './auth/session'
 import { AskLayer } from './ask/AskLayer'
 import { useThreads } from './ask/threads'
@@ -53,8 +54,31 @@ export default function App() {
       </div>
     )
   }
-  if (status === 'signed_out') return <AuthScreen />
+  if (status === 'signed_out') return <SignedOut />
   return <Workspace />
+}
+
+/** Hash of the sign-in screen: #giris signs in, #kayit signs up; anything else is the landing page. */
+const AUTH_HASH = { '#giris': 'signin', '#kayit': 'signup' } as const
+
+function useHash(): string {
+  const [hash, setHash] = useState(window.location.hash)
+  useEffect(() => {
+    const onChange = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', onChange)
+    return () => window.removeEventListener('hashchange', onChange)
+  }, [])
+  return hash
+}
+
+/** The landing page, or the sign-in screen it leads to. A session that ran out goes straight to signing in. */
+function SignedOut() {
+  const hash = useHash()
+  const expired = useAuth((s) => s.expired)
+  const mode = AUTH_HASH[hash as keyof typeof AUTH_HASH]
+  // keyed by mode: going Back from #kayit to #giris opens the other tab
+  if (mode || expired) return <AuthScreen key={mode ?? 'signin'} initialMode={mode ?? 'signin'} />
+  return <Landing />
 }
 
 function Workspace() {

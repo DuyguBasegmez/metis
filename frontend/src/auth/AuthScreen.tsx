@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, signIn, signUp } from '../api/client'
 import { HeroScene } from './HeroScene'
@@ -34,10 +34,17 @@ function errorText(e: unknown, mode: Mode, t: (key: string) => string): string {
   return t('auth.errors.other')
 }
 
-export function AuthScreen() {
+/** Hash for each mode, as the landing page links them (App.tsx). */
+const MODE_HASH: Record<Mode, string> = { signin: '#giris', signup: '#kayit' }
+
+export function AuthScreen({ initialMode = 'signin' }: { initialMode?: Mode }) {
   const { t } = useTranslation()
   const expired = useAuth((s) => s.expired)
-  const [mode, setMode] = useState<Mode>('signin')
+  const [mode, setMode] = useState<Mode>(initialMode)
+  // opened from further down the landing page: start at the top
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -47,6 +54,8 @@ export function AuthScreen() {
 
   function switchMode(next: Mode) {
     setMode(next)
+    // keep the address in step without a new history entry: Back still returns to the landing page
+    if (window.location.hash) history.replaceState(null, '', MODE_HASH[next])
     setError(null)
     setPassword('')
     setConfirm('')
@@ -73,6 +82,8 @@ export function AuthScreen() {
     try {
       const body = { email: email.trim(), password }
       const user = mode === 'signin' ? await signIn(body) : await signUp(body)
+      // signed in: the #giris / #kayit address has done its job
+      if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
       useAuth.getState().signedIn(user)
     } catch (err) {
       setError(errorText(err, mode, t))
@@ -108,6 +119,12 @@ export function AuthScreen() {
       </section>
 
       <main className="auth-main">
+        {/* a session that ran out comes here directly, with no landing page to go back to */}
+        {!expired && (
+          <a className="auth-back" href="#">
+            ← {t('auth.back')}
+          </a>
+        )}
         <div className="auth-panel">
           <header className="auth-panel-head">
             <h2>{t(signup ? 'landing.signup_title' : 'landing.signin_title')}</h2>
