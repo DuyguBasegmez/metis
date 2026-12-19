@@ -226,11 +226,21 @@ export function onTurnStart(turn_id: string, cause: string) {
   }
 }
 
-export const onTextDelta = (turn_id: string, text: string) =>
-  updateTurnMessage(turn_id, (m) => ({ ...m, text: m.text + text, status: 'streaming' }))
+// Text the model writes after a tool call is a new paragraph; without this, the two parts are
+// glued together ("…ne olur?Tanımı…").
+const breakAfterTool = new Set<string>()
 
-export const onToolStatus = (turn_id: string, label: string, status: string) =>
+export const onTextDelta = (turn_id: string, text: string) =>
+  updateTurnMessage(turn_id, (m) => {
+    let add = text
+    if (breakAfterTool.delete(turn_id) && m.text.trim() && !/\n\s*$/.test(m.text)) add = '\n\n' + text.trimStart()
+    return { ...m, text: m.text + add, status: 'streaming' }
+  })
+
+export const onToolStatus = (turn_id: string, label: string, status: string) => {
+  if (status === 'started') breakAfterTool.add(turn_id)
   updateTurnMessage(turn_id, (m) => ({ ...m, tool_label: status === 'done' ? undefined : label }))
+}
 
 export const onTurnDone = (turn_id: string) =>
   updateTurnMessage(turn_id, (m) => ({ ...m, status: 'done', tool_label: undefined }))
