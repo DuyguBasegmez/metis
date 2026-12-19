@@ -62,6 +62,9 @@ async def trigger_decision(state: dict) -> dict:
 
     if _decide is None:
         _decide = default_decider()  # Jev with the rules as fallback, as live (JEV_ENABLED=0: rules only)
+    from app.agent.trigger import REAL_USE_DWELL_S
+
+    state = {"min_dwell_s": REAL_USE_DWELL_S, **state}  # labels describe real use, not the 30 s demo setting
     started = time.perf_counter()
     d = await _decide(state)
     return {"intervention": d.intervention, "help_kind": d.help_kind,

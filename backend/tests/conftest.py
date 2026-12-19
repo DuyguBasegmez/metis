@@ -3,6 +3,8 @@ import os
 # Tests never call a real model: force MockTutor in app.agent.runtime regardless of ../.env.
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["OPENROUTER_API_KEY"] = ""
+# Trigger tests use the real-use reading threshold the eval labels describe (the demo default is 30 s).
+os.environ["PROACTIVE_DWELL_S"] = "240"
 # End-to-end auth tests (tests/test_auth_db.py) run only against a throwaway database.
 if os.environ.get("TEST_DATABASE_URL"):
     import tempfile
