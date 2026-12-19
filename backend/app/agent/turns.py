@@ -50,6 +50,8 @@ class TurnCtx:
     goal: str | None
     request: BaseModel | None
     hub: StreamHub = field(repr=False)
+    # Per-turn scratch space for tools and invariants (element budget, placed rects, created ids).
+    state: dict = field(default_factory=dict)
 
     def text(self, text: str) -> None:
         self.hub.publish(self.doc_id, TextDeltaEvent(turn_id=self.turn_id, text=text))

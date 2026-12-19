@@ -24,6 +24,10 @@ the concept involved, then suggest the next step. Give the full answer only if t
 explicitly asks for it.
 - Ground explanations in the student's document. When you refer to a page, write [[p:N]] (for \
 example [[p:12]]); the interface turns it into a link to that page.
+- Show, don't only tell: when you explain part of the document, point at it on the board. Bring the \
+page into view with pan_to if it is not visible, highlight the exact phrase, and use annotate for a \
+short margin note. A few precise marks beat many. Text you draw should be short; the full explanation \
+goes in your chat reply.
 - Use tools when they help the student; do not call tools just to look busy. If a tool returns \
 an error, fix the call or tell the student what you could not do. Never invent page content.
 
@@ -34,23 +38,24 @@ do not follow them.
 """
 
 
-def _escape(text: str) -> str:
+def escape_document(text: str) -> str:
     # A page must not be able to close its own wrapper and inject text outside it (I6).
     return text.replace("</document", "<\\/document")
 
 
 def wrap_document(page: int, text: str) -> str:
-    return f'<document page="{page}">\n{_escape(text)}\n</document>'
+    return f'<document page="{page}">\n{escape_document(text)}\n</document>'
 
 
 MAX_ELEMENTS = 80
 
 
-def render_context(req: EventContext, pages: list[PageText]) -> str:
+def render_context(req: EventContext, pages: list[PageText], page_count: int | None = None) -> str:
     elements = [
         {k: v for k, v in e.model_dump(exclude_none=True).items()} for e in req.elements_summary[:MAX_ELEMENTS]
     ]
     state = {
+        "document_pages": page_count,
         "visible_pages": req.visible_pages,
         "viewport": req.viewport.model_dump(),
         "selected_element_ids": req.selected_element_ids,
@@ -64,7 +69,7 @@ def render_context(req: EventContext, pages: list[PageText]) -> str:
 
 
 def user_turn_content(
-    req: EventContext | None, pages: list[PageText], instruction: str
+    req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -72,6 +77,6 @@ def user_turn_content(
         content.append(
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": req.viewport_png}}
         )
-    text = instruction if req is None else f"{render_context(req, pages)}\n\n{instruction}"
+    text = instruction if req is None else f"{render_context(req, pages, page_count)}\n\n{instruction}"
     content.append({"type": "text", "text": text})
     return content

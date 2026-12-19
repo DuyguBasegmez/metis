@@ -169,3 +169,23 @@ async def test_proactive_drop_is_recorded_in_decision_log():
     assert turns.try_start_proactive(DOC, trigger="page_dwell") is None
     await turns.drain()
     assert [e.chosen for e in decisions.entries(DOC)] == ["dropped_busy", "tutor_turn"]
+
+
+async def test_search_document_finds_pages_and_wraps_snippets():
+    from app.agent.hub import StreamHub
+    from app.agent.turns import TurnCtx
+    from app.tools.read import SearchDocument
+
+    c = TurnCtx(turn_id="t", doc_id=DOC, cause="chat", goal=None, request=None, hub=StreamHub())
+    r = await SearchDocument(StubDocumentSource()).run(SearchDocument.input_model(query="characteristic polynomial"), c)
+    assert "p.2:" in r.model_text and r.model_text.count("</document>") == 1
+    miss = await SearchDocument(StubDocumentSource()).run(SearchDocument.input_model(query="fourier"), c)
+    assert "No match" in miss.model_text
+
+
+async def test_context_tells_model_the_page_count():
+    llm = ScriptedLLM(message(text("ok")))
+    hub, turns, history, decisions = setup(llm)
+    turns.start(DOC, "chat", request=chat())
+    await turns.drain()
+    assert '"document_pages": 3' in llm.requests[0]["messages"][0]["content"][1]["text"]

@@ -119,7 +119,13 @@ class Tutor:
 
         pages = await self._visible_pages(ctx.doc_id, req)
         self.history.append(
-            ctx.doc_id, {"role": "user", "content": user_turn_content(req, pages, self._instruction(ctx))}
+            ctx.doc_id,
+            {
+                "role": "user",
+                "content": user_turn_content(
+                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id)
+                ),
+            },
         )
         try:
             await self._loop(ctx, stats, started)
