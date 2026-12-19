@@ -1,7 +1,8 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
 import type {
-  AuthRequest, ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted, User,
+  AuthRequest, ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, QuizAnswers, QuizResult,
+  Scene, TurnAccepted, User,
 } from '../contracts'
 import { IS_MOCK } from '../config'
 
@@ -137,6 +138,19 @@ export async function postEvent(event: MetisEvent): Promise<EventAccepted> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(event),
+  })
+}
+
+/** Grades a quiz. The answer key stays on the server; Metis may follow up with a turn (cause "quiz"). */
+export async function submitQuizAnswers(quizId: string, body: QuizAnswers): Promise<QuizResult> {
+  if (IS_MOCK) {
+    const { mockGradeQuiz } = await import('../stream/mockBackend')
+    return mockGradeQuiz(quizId, body)
+  }
+  return request(`/api/quizzes/${encodeURIComponent(quizId)}/answers`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
   })
 }
 

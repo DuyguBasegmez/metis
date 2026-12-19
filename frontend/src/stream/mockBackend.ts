@@ -1,4 +1,7 @@
-import type { ChatRequest, DecisionLogEntry, EventAccepted, MetisEvent, Rect, TurnAccepted, UICommand } from '../contracts'
+import type {
+  ChatRequest, DecisionLogEntry, EventAccepted, MetisEvent, QuizAnswers, QuizResult, Rect, TurnAccepted, UICommand,
+} from '../contracts'
+import { ApiError } from '../api/client'
 import { wrapText } from '../commands/geometry'
 import { NOTE_WRAP_CHARS } from '../commands/style'
 import { useMetis } from '../store'
@@ -179,12 +182,99 @@ function genericScript(req: ChatRequest): Script {
     text:
       `Bu bir deneme yanıtı. Sorduğun: “${req.message}”. Şu an görünen sayfalar: ${pages}. ` +
       (req.selected_element_ids?.length ? `Seçili ${req.selected_element_ids.length} öğeyi de gördüm. ` : '') +
-      'Çizim denemek için “özdeğer nedir?”, “kontrol et”, “şema çiz” ya da “temizle” yaz.',
+      'Çizim denemek için “özdeğer nedir?”, “kontrol et”, “şema çiz”, “beni test et” ya da “temizle” yaz.',
   }
+}
+
+// ---------------------------------------------------------------- quiz
+
+const quizKeys: Record<string, Record<string, string>> = {}
+
+function quizScript(): Script {
+  const quiz_id = `mock-quiz-${Math.random().toString(36).slice(2, 8)}`
+  quizKeys[quiz_id] = { q1: 'det(A − λI) = 0', q2: '2', q3: '0' }
+  return {
+    tool: ['make_quiz', 'Quiz hazırlanıyor'],
+    commands: [
+      {
+        command_id: cmdId(),
+        cmd: 'quiz',
+        quiz: {
+          quiz_id,
+          questions: [
+            {
+              question_id: 'q1',
+              kind: 'multiple_choice',
+              prompt: 'Bir $\\lambda$ sayısının $A$ matrisinin özdeğeri olması için hangisi sağlanmalı?',
+              choices: ['det(A) = λ', 'det(A − λI) = 0', 'A + λI = 0', 'tr(A) = λ'],
+              page_refs: [1],
+            },
+            {
+              question_id: 'q2',
+              kind: 'short_answer',
+              prompt: '$x^2 - 5x + 6 = 0$ denkleminin küçük kökü kaçtır?',
+              page_refs: [2],
+            },
+            {
+              question_id: 'q3',
+              kind: 'multiple_choice',
+              prompt: 'Özdeğerlerinden biri 0 olan bir matrisin determinantı nedir?',
+              choices: ['0', '1', 'Özdeğerlerin toplamı', 'Bilinemez'],
+              page_refs: [1],
+            },
+          ],
+        },
+      },
+    ],
+    text: 'Sayfalardan üç kısa soru hazırladım, test kartını yanına koydum. Cevaplarını gönderince birlikte bakalım.',
+  }
+}
+
+export async function mockGradeQuiz(quizId: string, body: QuizAnswers): Promise<QuizResult> {
+  await wait(700)
+  const key = quizKeys[quizId]
+  if (!key) throw new ApiError(404, 'Quiz not found')
+  const norm = (x: string) => x.replace(/\s+/g, '').toLocaleLowerCase('tr-TR')
+  const results = body.answers.map((a, i) => {
+    const correct = norm(a.answer) === norm(key[a.question_id] ?? '')
+    return {
+      question_id: a.question_id,
+      attempt_id: `mock-att-${i}`,
+      correct,
+      feedback: correct ? 'Doğru.' : 'Tam değil. İlgili kısma tekrar bak.',
+      page_refs: a.question_id === 'q2' ? [2] : [1],
+    }
+  })
+  const wrong = results.filter((r) => !r.correct)
+  // like the real backend: hints on wrong answers are handwritten beside the card, one under the other
+  const card = body.card
+  let y = card?.y ?? 0
+  const hint: Record<string, string> = {
+    q1: '1) Tanıma dön: Av = λv ve v sıfır değilken det(A − λI) ne olmalı?',
+    q2: '2) Çarpanlara ayır: hangi iki sayının çarpımı 6, toplamı 5?',
+    q3: '3) det(A) özdeğerlerin çarpımıdır. Biri 0 ise?',
+  }
+  const notes: UICommand[] = card
+    ? wrong.map((r) => {
+        const text = wrapText(hint[r.question_id] ?? 'Bu soruya bir daha bak.', NOTE_WRAP_CHARS)
+        const at = { x: card.x + card.width + 24, y }
+        y += text.split('\n').length * 26 + 16
+        return { command_id: cmdId(), cmd: 'write_text', id: aiId(), at, text, size: 'm', color: 'red' } as UICommand
+      })
+    : []
+  void playScript(`mock-turn-${++turnCounter}`, 'quiz', {
+    tool: ['write_text', 'Testin yanına not yazılıyor'],
+    commands: notes,
+    text: wrong.length
+      ? `${results.length - wrong.length}/${results.length} doğru. İpuçlarını testin yanına yazdım [[p:1]].`
+      : 'Hepsi doğru, eline sağlık. İstersen bir sonraki konuya geçelim [[p:2]].',
+  })
+  return { results }
 }
 
 async function pickScript(req: ChatRequest): Promise<Script> {
   const q = req.message.toLocaleLowerCase('tr-TR')
+  if (q.includes('test') || q.includes('quiz') || q.includes('sına')) return quizScript()
   if (q.includes('temizle') || q.includes('sil')) return eraseScript()
   if (q.includes('şema') || q.includes('diyagram')) return diagramScript()
   if (q.includes('kontrol')) return checkScript(req)
@@ -209,7 +299,7 @@ async function playTurn(turn_id: string, req: ChatRequest) {
   })
 }
 
-async function playScript(turn_id: string, cause: 'chat' | 'proactive' | 'offer', script: Script) {
+async function playScript(turn_id: string, cause: 'chat' | 'proactive' | 'offer' | 'quiz', script: Script) {
   await wait(250)
   dispatch('turn_start', { turn_id, cause })
   const [tool, label] = script.tool

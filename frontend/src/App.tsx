@@ -18,6 +18,9 @@ import { connectStream } from './stream/connection'
 import { OfferLayer } from './proactive/OfferLayer'
 import { startOffers } from './proactive/offers'
 import { startProactive } from './proactive/watchers'
+import { QuizLayer } from './quiz/QuizLayer'
+import { useQuizzes } from './quiz/quizzes'
+import { startQuiz } from './quiz/startQuiz'
 
 // React StrictMode runs effects twice in dev; the document must only be opened once.
 let documentRequested = false
@@ -75,8 +78,10 @@ function Workspace() {
       .then(async (doc) => {
         await openDocument(doc)
         useThreads.getState().load(doc.id)
+        useQuizzes.getState().load(doc.id)
         startCommandPlayer()
         startOffers()
+        startQuiz()
         connectStream(doc.id)
         setDocument(doc)
         startProactive(doc)
@@ -94,6 +99,7 @@ function Workspace() {
     <div className={`app${sidePanel ? ' with-history' : ''}`}>
       <div className="canvas-pane">
         <Canvas />
+        <QuizLayer />
         <OfferLayer />
         <AskLayer />
         {docStatus === 'loading' && <div className="canvas-overlay">{t('document.loading')}</div>}

@@ -150,6 +150,11 @@ class QuizAnswer(BaseModel):
 
 class QuizAnswers(BaseModel):
     answers: list[QuizAnswer]
+    card: Rect | None = Field(
+        default=None,
+        description="Where the quiz card is on the canvas (scene units). Metis writes its notes on wrong "
+        "answers in a column beside it.",
+    )
 
 
 class QuizQuestionResult(BaseModel):

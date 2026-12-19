@@ -25,6 +25,7 @@ from app.contracts.models import (
     DoneEvent,
     ErrorEvent,
     Point,
+    Rect,
     TextDeltaEvent,
     ToolStatusEvent,
     TurnStartEvent,
@@ -61,6 +62,8 @@ class TurnCtx:
     # Where this turn's board content belongs when there is no ask box: the accepted offer's spot,
     # or beside the handwriting that triggered a proactive turn. write_text places text there.
     anchor: Point | None = None
+    # A spot off the pages where this turn may write: the column beside a graded quiz card.
+    free_area: Rect | None = None
     # Per-turn scratch space for tools and invariants (element budget, placed rects, created ids).
     state: dict = field(default_factory=dict)
 
@@ -97,12 +100,12 @@ class TurnManager:
 
     def start(
         self, doc_id: str, cause: Cause, request: BaseModel | None = None, goal: str | None = None,
-        anchor: Point | None = None,
+        anchor: Point | None = None, free_area: Rect | None = None,
     ) -> str:
         """Schedule a turn; queues behind a running turn. Returns the turn_id immediately."""
         ctx = TurnCtx(
             turn_id=str(uuid.uuid4()), doc_id=doc_id, cause=cause, goal=goal, request=request, hub=self.hub,
-            anchor=anchor,
+            anchor=anchor, free_area=free_area,
         )
         task = asyncio.create_task(self._run(ctx), name=f"turn-{ctx.turn_id}")
         self._tasks.add(task)

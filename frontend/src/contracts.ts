@@ -412,6 +412,10 @@ export interface QuizAnswer {
  */
 export interface QuizAnswers {
   answers: QuizAnswer[];
+  /**
+   * Where the quiz card is on the canvas (scene units). Metis writes its notes on wrong answers in a column beside it.
+   */
+  card?: Rect | null;
 }
 /**
  * This interface was referenced by `MetisContracts`'s JSON-Schema

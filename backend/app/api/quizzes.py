@@ -54,5 +54,5 @@ async def answer_quiz(
                        "correct": g.correct, "feedback": g.feedback, "evidence_id": evidence_id,
                        "source": f"p.{key.source_page}: {key.source_quote!r}" if key.source_quote else None})
     page = next((p for q in rec.questions for p in q.page_refs), None)
-    await gate.quiz_answered(rec.doc_id, page, graded)
+    await gate.quiz_answered(rec.doc_id, page, graded, card=body.card)
     return QuizResult(results=results)

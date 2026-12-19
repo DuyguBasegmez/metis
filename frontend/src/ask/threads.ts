@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Point } from '../contracts'
+import { claimQuizTurn, updateFollowUp } from '../quiz/quizzes'
 import { proactiveAnchor } from '../proactive/watchers'
 
 // An ask box on the canvas = a thread: the user's questions and Metis's typed answers,
@@ -201,8 +202,27 @@ export function markDrew(turn_id: string) {
   drewOnBoard.add(turn_id)
 }
 
+/** A quiz card went on the board in this turn: it counts as board content (no fallback box). */
+export function markQuizPlaced(turn_id: string) {
+  drewOnBoard.add(turn_id)
+}
+
+/** Where a turn's board content belongs, when it has no box (offer / proactive turns). */
+export function turnAnchor(turn_id: string): Point | null {
+  return fallbackAnchor.get(turn_id) ?? null
+}
+
+/** The box a turn streams into, if any. */
+export function threadOfTurn(turn_id: string) {
+  const s = useThreads.getState()
+  const id = s.turnToThread[turn_id]
+  return id ? s.threads[id] : undefined
+}
+
 export function onTurnStart(turn_id: string, cause: string) {
   const s = useThreads.getState()
+  // Metis's comment on a graded quiz goes on the quiz card itself
+  if (cause === 'quiz' && !s.turnToThread[turn_id] && claimQuizTurn(turn_id)) return
   if (cause === 'chat' && !s.turnToThread[turn_id] && s.awaitingTurn.length > 0) {
     // the stream can announce the turn before POST /api/chat returns its id; chats run in order
     s.bindTurn(s.awaitingTurn[0], turn_id)
@@ -229,19 +249,23 @@ export function onTurnStart(turn_id: string, cause: string) {
 // glued together ("…ne olur?Tanımı…").
 const breakAfterTool = new Set<string>()
 
-export const onTextDelta = (turn_id: string, text: string) =>
+export const onTextDelta = (turn_id: string, text: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, text: f.text + text, status: 'streaming' }))) return
   updateTurnMessage(turn_id, (m) => {
     let add = text
     if (breakAfterTool.delete(turn_id) && m.text.trim() && !/\n\s*$/.test(m.text)) add = '\n\n' + text.trimStart()
     return { ...m, text: m.text + add, status: 'streaming' }
   })
+}
 
 export const onToolStatus = (turn_id: string, label: string, status: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, tool_label: status === 'done' ? undefined : label }))) return
   if (status === 'started') breakAfterTool.add(turn_id)
   updateTurnMessage(turn_id, (m) => ({ ...m, tool_label: status === 'done' ? undefined : label }))
 }
 
 export const onTurnDone = (turn_id: string) => {
+  if (updateFollowUp(turn_id, (f) => ({ ...f, status: 'done', tool_label: undefined }))) return
   updateTurnMessage(turn_id, (m) => ({ ...m, status: 'done', tool_label: undefined }))
   const at = fallbackAnchor.get(turn_id)
   fallbackAnchor.delete(turn_id)
@@ -261,6 +285,7 @@ export const onTurnDone = (turn_id: string) => {
 }
 
 export const onTurnError = (turn_id: string | null | undefined, message: string) => {
+  if (turn_id && updateFollowUp(turn_id, (f) => ({ ...f, status: 'error', text: f.text || message, tool_label: undefined }))) return
   if (turn_id) updateTurnMessage(turn_id, (m) => ({ ...m, status: 'error', text: m.text || message, tool_label: undefined }))
 }
 

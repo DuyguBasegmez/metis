@@ -182,3 +182,22 @@ async def test_write_text_goes_to_turn_anchor_without_ask_box():
     c.anchor = Point(x=640, y=500)
     at = (await canvas(WriteText(docs)).run(WriteTextInput(page=1, text="Soru: det = ?"), c)).ui_commands[0].root.at
     assert abs(at.y + 12 - 500) < 30
+
+
+async def test_write_text_beside_quiz_card_stacks_and_passes_the_validator():
+    # a graded quiz card off the pages: notes go in the column beside it, one under the other
+    c = ctx()
+    c.free_area = Rect(x=5000, y=300, width=400, height=600)
+    tool = canvas(WriteText(docs))
+    a = (await tool.run(WriteTextInput(page=1, text="1) Tanıma bir daha bak"), c)).ui_commands[0].root.at
+    b = (await tool.run(WriteTextInput(page=1, text="3) det(A − λI) ne olmalı?"), c)).ui_commands[0].root.at
+    assert (a.x, a.y) == (5000, 300) and b.x == 5000 and b.y > a.y + 15
+
+
+async def test_validator_still_rejects_far_text_without_a_quiz_card():
+    c = ctx()
+    c.free_area = Rect(x=5000, y=300, width=400, height=600)
+    r = await canvas(WriteText(docs)).run(WriteTextInput(page=1, text="x"), c)
+    c2 = ctx()  # same command in a turn without the card's column
+    with pytest.raises(ToolError, match="outside the document"):
+        await CommandValidator(docs).after(r, c2)

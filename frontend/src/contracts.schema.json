@@ -1023,6 +1023,18 @@
             "$ref": "#/$defs/QuizAnswer"
           },
           "type": "array"
+        },
+        "card": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Rect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where the quiz card is on the canvas (scene units). Metis writes its notes on wrong answers in a column beside it."
         }
       },
       "required": [

@@ -25,6 +25,7 @@ from app.contracts.models import (
     HighlightColor,
     HighlightCommand,
     PanToCommand,
+    Point,
     Rect,
     UICommand,
     WriteTextCommand,
@@ -275,6 +276,9 @@ class WriteText:
         self.docs = docs
 
     async def run(self, args: WriteTextInput, ctx: TurnCtx) -> ToolResult:
+        free = getattr(ctx, "free_area", None)
+        if free is not None and not args.near_anchor_text:
+            return self._beside(args, ctx, free)
         if args.near_anchor_text:
             layout, m = await _anchor(self.docs, ctx, args.page, args.near_anchor_text, 1)
             near_y = m.rects[0].y
@@ -294,6 +298,23 @@ class WriteText:
         return ToolResult(model_text=f"Wrote text in the margin of p.{args.page}. Element id: {eid}.",
                           ui_commands=[_ui(cmd)], label=f"s.{args.page} kenarına not yazıldı")
 
+
+    def _beside(self, args: WriteTextInput, ctx: TurnCtx, free: Rect) -> ToolResult:
+        """Notes in the column beside a quiz card, one under the other."""
+        text = geo.wrap_text(args.text, args.size)
+        box = geo.text_box(text, args.size)
+        placed = [r for r in ctx.state.setdefault("placed", []) if geo.inside(r, free)]
+        y = max((r.y + r.height for r in placed), default=free.y - NOTE_STACK_GAP) + NOTE_STACK_GAP
+        at = Point(x=free.x, y=y)
+        ctx.state["placed"].append(Rect(x=at.x, y=at.y, width=box[0], height=box[1]))
+        eid = ai_id()
+        cmd = WriteTextCommand(command_id=command_id(), cmd="write_text", id=eid, text=text, at=at,
+                               size=args.size, color=args.color)
+        return ToolResult(model_text=f"Wrote the note beside the quiz card. Element id: {eid}.",
+                          ui_commands=[_ui(cmd)], label="Testin yanına not yazıldı")
+
+
+NOTE_STACK_GAP = 16.0
 
 # ------------------------------------------------------------------ pan_to
 

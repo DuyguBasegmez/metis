@@ -163,6 +163,8 @@ class CommandValidator(Guard):
         if not layouts:
             raise ToolError("This document has no pages yet, so nothing can be drawn on it.")
         ext = geo.canvas_extents(layouts)
+        if getattr(ctx, "free_area", None) is not None:  # e.g. the column beside a graded quiz card
+            ext = geo.union([ext, ctx.free_area])
         for cmd in result.ui_commands:
             if cmd.root.cmd == "highlight" and len(cmd.root.ids) != len(cmd.root.rects):
                 raise ToolError("internal: highlight ids and rects differ in length")
