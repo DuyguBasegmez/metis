@@ -68,6 +68,15 @@ class DocumentMaps:
         self.docs = docs
         self._maps: dict[str, str] = {}
 
+    async def _figures(self, doc_id: str, n: int):
+        index = getattr(self.docs, "figures", None)
+        if index is None:
+            return []
+        try:
+            return await index.on_page(doc_id, n)
+        except Exception:
+            return []
+
     async def get(self, doc_id: str) -> str:
         if doc_id in self._maps:
             return self._maps[doc_id]
@@ -78,6 +87,9 @@ class DocumentMaps:
             if page is None:
                 continue
             line = page_line(n, page.text, top=5 if count <= MAX_PAGES else 0)
+            figs = await self._figures(doc_id, n)
+            if figs:
+                line += " | figures: " + ", ".join(f.id + (f' "{f.caption[:40]}"' if f.caption else "") for f in figs)
             lines.append(line)
         text = "\n".join(lines)
         if lines:  # an empty map (document not ready yet) is built again next time
