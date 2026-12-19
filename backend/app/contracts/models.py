@@ -83,6 +83,10 @@ class EventContext(BaseModel):
 
 class ChatRequest(EventContext):
     message: str
+    ask_at: Point | None = Field(
+        default=None,
+        description="Where on the canvas the user opened the ask box. Place drawings for this turn near it",
+    )
 
 
 class PageDwellEvent(EventContext):

@@ -133,6 +133,18 @@
         },
         "message": {
           "type": "string"
+        },
+        "ask_at": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where on the canvas the user opened the ask box. Place drawings for this turn near it"
         }
       },
       "required": [

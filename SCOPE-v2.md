@@ -179,7 +179,7 @@ type EventContext = {
   viewport_png?: string;              // base64 PNG, no data: prefix, long side <= 1568 px
 };
 
-type ChatRequest = EventContext & { message: string };   // viewport_png required
+type ChatRequest = EventContext & { message: string; ask_at?: Point };   // viewport_png required; ask_at = where the user opened the ask box, so drawings go near it
 
 type MetisEvent = EventContext & (
   | { type: "page_dwell"; page: number; seconds: number }

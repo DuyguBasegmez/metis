@@ -86,6 +86,10 @@ export interface ChatRequest {
    */
   viewport_png?: string | null;
   message: string;
+  /**
+   * Where on the canvas the user opened the ask box. Place drawings for this turn near it
+   */
+  ask_at?: Point1 | null;
 }
 /**
  * This interface was referenced by `MetisContracts`'s JSON-Schema
@@ -97,6 +101,14 @@ export interface ElementSummary {
   author: "ai" | "user";
   bbox: Rect;
   text?: string | null;
+}
+/**
+ * This interface was referenced by `MetisContracts`'s JSON-Schema
+ * via the `definition` "Point".
+ */
+export interface Point1 {
+  x: number;
+  y: number;
 }
 /**
  * This interface was referenced by `MetisContracts`'s JSON-Schema
@@ -174,14 +186,6 @@ export interface DrawDiagramCommand {
   id: string;
   mermaid: string;
   at: Point1;
-}
-/**
- * This interface was referenced by `MetisContracts`'s JSON-Schema
- * via the `definition` "Point".
- */
-export interface Point1 {
-  x: number;
-  y: number;
 }
 /**
  * This interface was referenced by `MetisContracts`'s JSON-Schema
