@@ -28,7 +28,19 @@
     "shortcut": "Shift+Boşluk",
     "attached_one": "{{count}} çizim eklendi",
     "attached_other": "{{count}} çizim eklendi",
-    "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek"
+    "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek",
+    "voice": {
+      "start": "Sesli sor (konuşman bitince soru kendiliğinden gönderilir)",
+      "stop": "Dinlemeyi bitir ve gönder",
+      "listening": "Dinliyorum… Susunca gönderirim. Vazgeçmek için Esc.",
+      "error": {
+        "not-allowed": "Mikrofon izni yok. Adres çubuğundaki kilit simgesinden mikrofona izin ver.",
+        "no-speech": "Ses duyamadım. Tekrar dener misin?",
+        "network": "Ses tanıma için internet bağlantısı gerekiyor.",
+        "audio-capture": "Mikrofon bulunamadı.",
+        "other": "Ses tanıma şu an çalışmadı. Sorunu yazabilirsin."
+      }
+    }
   },
   "history": {
     "button": "Geçmiş",

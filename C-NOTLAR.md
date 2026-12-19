@@ -19,6 +19,15 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
+## Sesli soru (Türkçe konuşmadan yazıya) (C, branch `c/voice-ask`) ⚠ A'nın dosyaları
+
+Contract ve backend değişmedi. Ses metne tarayıcıda çevriliyor, sonra her zamanki `sendQuestion` → `POST /api/chat` akışıyla gidiyor.
+- [ ] **A, frontend:** Soru kutusunda Gönder'in yanında mikrofon butonu var (`ask/speech.ts` + `AskBox.tsx`). Web Speech API kullanılıyor, `tr-TR`; dil `EXCALIDRAW_LANG[i18n.language]`'dan geliyor. Konuşurken metin kutuya canlı yazılıyor. 2 sn sessizlikte ya da butona tekrar basınca soru gönderiliyor. Esc kaydı iptal edip yazılanı geri getiriyor. Klavyeden yazmaya başlayınca mikrofon kapanıyor. Önceden yazılmış metin varsa konuşulanlar onun sonuna ekleniyor. Cevap gelirken buton kapalı. Firefox'ta API yok, buton hiç görünmüyor. Metinler `ask.voice.*` altında.
+- [ ] **Deploy:** `deploy/Caddyfile` → `Permissions-Policy` içinde `microphone=()` → `microphone=(self)` oldu. Bu değişmeden canlıda mikrofon izni hiç istenmiyor. Caddyfile web imajına gömülü, `deploy.sh` ile gidiyor.
+- [ ] **Gizlilik (pitch için):** Chrome ve Edge sesi tanıma için Google/Microsoft sunucularına gönderiyor (Safari cihazda ya da Apple'da işliyor). Bizim sunucumuza ses gitmiyor, sadece çıkan metin gidiyor. Jüri sorarsa bunu söyleyelim.
+
+---
+
 ## Hesaplar: giriş / kayıt (C, branch `c/auth`) ⚠ herkesi etkiler
 
 - [ ] **Artık her API çağrısı oturum istiyor.** `health`, `eval` ve `auth/*` dışındaki tüm route'lar `metis_session` çerezi olmadan **401** döner. Bir belge (path, query ya da body'deki `doc_id`) çağıranın değilse **404** döner. Uygulama, ilk girişten sonra belgeyi sahibine bağlar.
