@@ -1,10 +1,24 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
-import type { ChatRequest, Document, Scene, TurnAccepted } from '../contracts'
+import type { ChatRequest, Document, DocumentSummary, Scene, TurnAccepted } from '../contracts'
 import { IS_MOCK } from '../config'
 
+/** A failed API call. `status` is the HTTP status, 0 when the server could not be reached. */
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init)
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (e) {
+    throw new ApiError(0, (e as Error).message)
+  }
   if (!res.ok) {
     let message = `${res.status} ${res.statusText}`
     try {
@@ -13,7 +27,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     } catch {
       // not JSON
     }
-    throw new Error(message)
+    throw new ApiError(res.status, message)
   }
   return res.json() as Promise<T>
 }
@@ -21,6 +35,17 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 export function getHealth(): Promise<{ ok: boolean }> {
   if (IS_MOCK) return Promise.resolve({ ok: true })
   return request('/api/health')
+}
+
+export function listDocuments(): Promise<DocumentSummary[]> {
+  return request('/api/documents')
+}
+
+/** Upload a PDF. The backend renders the pages before answering, so this can take a while. */
+export function uploadDocument(file: File): Promise<Document> {
+  const form = new FormData()
+  form.append('file', file)
+  return request('/api/documents', { method: 'POST', body: form })
 }
 
 export function getDocument(docId: string): Promise<Document> {

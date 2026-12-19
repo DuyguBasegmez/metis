@@ -8,6 +8,7 @@ import { openDocument } from './canvas/scene'
 import { HistoryPanel } from './chat/HistoryPanel'
 import { DOC_ID, IS_MOCK, SHOW_DEBUG } from './config'
 import { DebugPanel } from './debug/DebugPanel'
+import { DocumentPicker } from './picker/DocumentPicker'
 import { useMetis } from './store'
 import { startCommandPlayer } from './commands/player'
 import { connectStream } from './stream/connection'
@@ -40,9 +41,12 @@ export default function App() {
         startCommandPlayer()
         connectStream(doc.id)
         setDocument(doc)
+        document.title = `${doc.title} · Metis`
       })
       .catch((e: Error) => setDocError(e.message))
   }, [])
+
+  if (!DOC_ID) return <DocumentPicker />
 
   return (
     <div className={`app${historyOpen ? ' with-history' : ''}`}>
@@ -53,7 +57,6 @@ export default function App() {
         {docStatus === 'error' && (
           <div className="canvas-overlay error">{t('document.load_error', { message: docError })}</div>
         )}
-        {!DOC_ID && <div className="canvas-overlay">{t('document.none_selected')}</div>}
         <div className="status-strip">
           {IS_MOCK && <span className="badge">{t('app.mock_badge')}</span>}
           {backendOk === false && <span className="badge error">{t('app.backend_down')}</span>}
