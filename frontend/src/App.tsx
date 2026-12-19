@@ -11,6 +11,7 @@ import { HistoryPanel } from './chat/HistoryPanel'
 import { DecisionPanel } from './decisions/DecisionPanel'
 import { DOC_ID, IS_MOCK, SHOW_DEBUG } from './config'
 import { DebugPanel } from './debug/DebugPanel'
+import { TopicsPanel } from './topics/TopicsPanel'
 import { DocumentPicker } from './picker/DocumentPicker'
 import { useMetis } from './store'
 import { startCommandPlayer } from './commands/player'
@@ -114,6 +115,7 @@ function Workspace() {
       </div>
       {sidePanel === 'history' && <HistoryPanel />}
       {sidePanel === 'decisions' && <DecisionPanel />}
+      {sidePanel === 'topics' && <TopicsPanel />}
     </div>
   )
 }

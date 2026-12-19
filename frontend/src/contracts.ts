@@ -239,6 +239,19 @@ export interface EventContext {
   viewport_png?: string | null;
 }
 /**
+ * One observation behind a topic's mastery: a graded quiz answer, a checked line, a diagnostic answer.
+ *
+ * This interface was referenced by `MetisContracts`'s JSON-Schema
+ * via the `definition` "EvidenceItem".
+ */
+export interface EvidenceItem {
+  id: string;
+  kind: "quiz" | "check" | "diagnostic";
+  correct: boolean;
+  note?: string | null;
+  ts: string;
+}
+/**
  * This interface was referenced by `MetisContracts`'s JSON-Schema
  * via the `definition` "HandwritingBlockDoneEvent".
  */
@@ -303,6 +316,10 @@ export interface TopicState {
   p_mastery: number;
   n_obs: number;
   hypotheses?: Hypothesis[];
+  /**
+   * The most recent evidence, newest first (at most 5)
+   */
+  evidence?: EvidenceItem[];
 }
 /**
  * This interface was referenced by `MetisContracts`'s JSON-Schema

@@ -8,7 +8,7 @@ export type ViewportInfo = {
   nearby_count: number
 }
 
-export type SidePanel = 'history' | 'decisions' | null
+export type SidePanel = 'history' | 'decisions' | 'topics' | null
 
 type MetisState = {
   document: Document | null
@@ -21,6 +21,9 @@ type MetisState = {
   sidePanel: SidePanel
   /** how many decisions existed when the decision panel was last open */
   decisionsSeen: number
+  /** bumped when the learner model may have changed (a turn ended, a quiz was graded) */
+  learnerVersion: number
+  bumpLearner: () => void
   setDocument: (doc: Document) => void
   setDocError: (message: string) => void
   setDocLoading: () => void
@@ -43,6 +46,8 @@ export const useMetis = create<MetisState>((set) => ({
   lastRequest: null,
   sidePanel: null,
   decisionsSeen: 0,
+  learnerVersion: 0,
+  bumpLearner: () => set((s) => ({ learnerVersion: s.learnerVersion + 1 })),
   setDocument: (document) => set({ document, docStatus: 'ready', docError: null }),
   setDocError: (docError) => set({ docStatus: 'error', docError }),
   setDocLoading: () => set({ docStatus: 'loading', docError: null }),

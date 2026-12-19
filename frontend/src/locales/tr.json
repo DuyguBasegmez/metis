@@ -204,5 +204,31 @@
     "delete": "Testi sil",
     "delete_confirm": "Bu test tuvalden silinsin mi?",
     "metis": "Metis"
+  },
+  "topics": {
+    "button": "Konular",
+    "button_title": "Metis'in bu belgede seninle ilgili bildikleri: konular, ne kadar oturduğu ve neden",
+    "title": "Konular",
+    "close": "Kapat",
+    "intro": "En çok zorlandığından başlayarak. Her konunun yanında Metis'in neye dayandığı yazıyor: çözdüğün testler ve kontrol ettirdiğin çözümler.",
+    "empty": "Henüz bir şey yok. Bir test çöz (“beni test et”) ya da çözümünü kontrol ettir; konular burada belirir.",
+    "loading": "Yükleniyor…",
+    "failed": "Konular yüklenemedi.",
+    "offline": "Sunucuya ulaşılamıyor.",
+    "level": {
+      "weak": "Zayıf",
+      "growing": "Gelişiyor",
+      "good": "İyi"
+    },
+    "mastery_title": "Oturma tahmini: %{{pct}}",
+    "evidence_count_one": "{{count}} kanıt",
+    "evidence_count_other": "{{count}} kanıt",
+    "page": "s. {{n}}",
+    "kind": {
+      "quiz": "Test",
+      "check": "Kontrol",
+      "diagnostic": "Tanı sorusu"
+    },
+    "hypotheses": "Olası neden"
   }
 }

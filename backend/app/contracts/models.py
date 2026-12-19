@@ -277,6 +277,16 @@ class Hypothesis(BaseModel):
     status: Literal["open", "confirmed", "rejected"]
 
 
+class EvidenceItem(BaseModel):
+    """One observation behind a topic's mastery: a graded quiz answer, a checked line, a diagnostic answer."""
+
+    id: str
+    kind: Literal["quiz", "check", "diagnostic"]
+    correct: bool
+    note: str | None = None
+    ts: str
+
+
 class TopicState(BaseModel):
     topic_id: str
     name: str
@@ -284,6 +294,7 @@ class TopicState(BaseModel):
     p_mastery: float
     n_obs: int
     hypotheses: list[Hypothesis] = []
+    evidence: list[EvidenceItem] = Field(default=[], description="The most recent evidence, newest first (at most 5)")
 
 
 class LearnerModel(BaseModel):

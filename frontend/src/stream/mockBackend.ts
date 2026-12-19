@@ -1,5 +1,5 @@
 import type {
-  ChatRequest, DecisionLogEntry, EventAccepted, MetisEvent, QuizAnswers, QuizResult, Rect, TurnAccepted, UICommand,
+  ChatRequest, DecisionLogEntry, EventAccepted, LearnerModel, MetisEvent, QuizAnswers, QuizResult, Rect, TurnAccepted, UICommand,
 } from '../contracts'
 import { ApiError } from '../api/client'
 import { wrapText } from '../commands/geometry'
@@ -227,6 +227,39 @@ function quizScript(): Script {
       },
     ],
     text: 'Sayfalardan üç kısa soru hazırladım, test kartını yanına koydum. Cevaplarını gönderince birlikte bakalım.',
+  }
+}
+
+export function mockLearnerModel(): LearnerModel {
+  const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString()
+  return {
+    topics: [
+      {
+        topic_id: 't1', name: 'Özdeğer tanımı', page_refs: [1], p_mastery: 0.22, n_obs: 3,
+        evidence: [
+          { id: 'e1', kind: 'quiz', correct: false, note: 'quiz (recall): Bir λ sayısının özdeğer olması için… | answered "tr(A) = λ"', ts: ago(4) },
+          { id: 'e2', kind: 'check', correct: false, note: 'satır 2: (A − λI)v = 0 yerine det(A) = λ yazıldı', ts: ago(18) },
+          { id: 'e3', kind: 'quiz', correct: true, note: 'quiz (recall): Özdeğerlerinden biri 0 olan matrisin determinantı', ts: ago(25) },
+        ],
+        hypotheses: [
+          { id: 'h1', text: 'det(A − λI) = 0 koşulunu det(A) = λ ile karıştırıyor', prob: 0.65, status: 'open' },
+          { id: 'h2', text: 'Dikkatsizlik: tanımı biliyor, yazarken kaydı', prob: 0.35, status: 'open' },
+        ],
+      },
+      {
+        topic_id: 't2', name: 'İkinci dereceden denklemler', page_refs: [2], p_mastery: 0.55, n_obs: 2,
+        evidence: [
+          { id: 'e4', kind: 'quiz', correct: false, note: 'quiz (apply): x² − 5x + 6 = 0 küçük kök | answered "3"', ts: ago(4) },
+          { id: 'e5', kind: 'check', correct: true, note: 'Soru 1 çözümü doğrulandı', ts: ago(30) },
+        ],
+        hypotheses: [],
+      },
+      {
+        topic_id: 't3', name: 'Determinant ve özdeğerler', page_refs: [1, 4], p_mastery: 0.81, n_obs: 2,
+        evidence: [{ id: 'e6', kind: 'quiz', correct: true, note: 'quiz (transfer): det(A) = λ₁λ₂', ts: ago(4) }],
+        hypotheses: [],
+      },
+    ],
   }
 }
 
