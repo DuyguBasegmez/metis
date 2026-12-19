@@ -236,7 +236,7 @@ const COOLDOWN_MS = 20_000 // the real backend uses 60 s (I4); shorter here so i
 let cooldownMs = COOLDOWN_MS
 const lastOfferAt: Record<number, number> = {}
 let lastStepInAt = 0
-const offers: Record<string, { page: number }> = {}
+const offers: Record<string, { page: number; at: { x: number; y: number } }> = {}
 
 function decide(trigger: string, chosen: string, rationale: string, confidence: number) {
   const entry: DecisionLogEntry = {
@@ -256,16 +256,36 @@ function offerFor(page: number, viewport: Rect) {
   const p = useMetis.getState().document?.pages.find((x) => x.n === page)
   const top = p ? Math.max(p.canvas_y + 40, Math.min(viewport.y + 120, p.canvas_y + p.height - 200)) : viewport.y + 120
   const offer_id = `offer-${Math.random().toString(36).slice(2, 8)}`
-  offers[offer_id] = { page }
+  const at = { x: marginX(page), y: top }
+  offers[offer_id] = { page, at }
   const command: UICommand = {
     command_id: cmdId(),
     cmd: 'offer',
     offer_id,
     id: aiId(),
     text: 'Bu sayfada bir süredir kaldın. Takıldığın bir yer mi var? Bakayım mı?',
-    at: { x: marginX(page), y: top },
+    at,
   }
   dispatch('ui', { turn_id: `mock-offer-${offer_id}`, command })
+}
+
+/** Accepted offer: the question goes on the board where the offer was, with room below to answer. */
+function quickQuestionScript(at: { x: number; y: number }): Script {
+  return {
+    tool: ['write_text', 'Soru yazılıyor…'],
+    commands: [
+      {
+        command_id: cmdId(),
+        cmd: 'write_text',
+        id: aiId(),
+        at,
+        text: wrapText('Soru: Bir matrisin özdeğerlerinden biri 0 ise determinantı ne olur? Neden?', NOTE_WRAP_CHARS),
+        size: 'm',
+        color: 'blue',
+      },
+    ],
+    text: 'Sayfanın kenarına kısa bir soru yazdım [[p:1]]. Cevabını hemen altına yaz, sonra birlikte bakalım.',
+  }
 }
 
 async function explainScript(page: number): Promise<Script> {
@@ -321,11 +341,12 @@ export async function mockPostEvent(event: MetisEvent): Promise<EventAccepted> {
       break
     }
     case 'offer_accepted': {
-      const page = offers[event.offer_id]?.page ?? event.visible_pages[0] ?? 1
+      const offer = offers[event.offer_id]
+      const page = offer?.page ?? event.visible_pages[0] ?? 1
       cooldownMs = COOLDOWN_MS
       lastOfferAt[page] = now + 2 * COOLDOWN_MS // they are reading the answer: don't offer again soon
-      decide('offer_accepted', 'explain_current_passage', 'Öğrenci öneriyi kabul etti.', 1)
-      void playScript(`mock-turn-${++turnCounter}`, 'offer', await explainScript(page))
+      decide('offer_accepted', 'ask_quick_check_question', 'Öğrenci öneriyi kabul etti: kısa bir kontrol sorusu.', 1)
+      void playScript(`mock-turn-${++turnCounter}`, 'offer', offer ? quickQuestionScript(offer.at) : await explainScript(page))
       break
     }
     case 'offer_dismissed':
