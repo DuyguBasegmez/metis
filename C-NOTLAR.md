@@ -121,7 +121,7 @@ Contract değişmedi. Her şey ingest'te, worker sürecinde (`app/ingest/guard.p
 - [ ] **`/eval` sayfası:** `GET /api/eval` → `{ts, table_md, results}`. `table_md` hazır bir Markdown tablo, doğrudan render edilebilir. Henüz eval koşmadıysa 404 döner.
 - [ ] **Scene:** `PUT /scene` elementleri olduğu gibi saklar (PDF sayfa elementleri dahil, filtreleme yok). Sayfa görsellerinin `files`/dataURL'leri Scene'e girmez; yüklemede `image_url`'den tekrar çekilir. Body sınırı 15 MB.
 - [ ] **Sayfa PNG'leri** 2× (144 DPI) render ediliyor, `width × height` (PDF point) boyutunda gösterilmeli. 1 gün cache header'ı var.
-- [ ] **Upload hataları:** 400 (PDF değil), 413 (20 MB veya 40 sayfa üstü), 422 (okunamayan / şifreli PDF), 429 (rate limit). Hepsi `{"error": {"code", "message"}}` şeklinde.
+- [ ] **Upload hataları:** 400 (PDF değil), 413 (20 MB veya 50 sayfa üstü), 422 (okunamayan / şifreli PDF), 429 (rate limit). Hepsi `{"error": {"code", "message"}}` şeklinde.
 - [ ] **Zaman damgaları** ISO 8601 ve UTC (`+00:00`).
 
 ---

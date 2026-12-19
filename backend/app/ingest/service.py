@@ -24,7 +24,7 @@ from app.ingest.tables import DocumentRow, PageRow
 log = logging.getLogger(__name__)
 
 MAX_BYTES = 20 * 1024 * 1024
-MAX_PAGES = 40
+MAX_PAGES = 50
 PAGE_GAP = 60.0
 RENDER_TIMEOUT_S = 90.0
 

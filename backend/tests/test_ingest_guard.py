@@ -257,3 +257,20 @@ def test_worker_process_runs_without_secrets(tmp_path, monkeypatch):
     )
     result = json.loads(out.stdout)
     assert len(result["pages"]) == 2 and result["guard"]["sanitized_pdf"] is True
+
+
+def test_page_limit_is_50(tmp_path):
+    from app.ingest.service import MAX_PAGES
+
+    assert MAX_PAGES == 50
+    for n, ok in ((50, True), (51, False)):
+        doc = pymupdf.open()
+        for _ in range(n):
+            doc.new_page().insert_text((72, 72), "Sayfa", fontsize=11)
+        src = tmp_path / f"{n}.pdf"
+        doc.save(src)
+        result = run(str(src), str(tmp_path / f"p{n}"), MAX_PAGES, str(tmp_path / f"c{n}.pdf"))
+        if ok:
+            assert len(result["pages"]) == 50
+        else:
+            assert result == {"error": "too_many_pages", "page_count": 51}
