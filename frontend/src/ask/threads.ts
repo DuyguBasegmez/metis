@@ -36,8 +36,6 @@ type ThreadsState = {
   turnToThread: Record<string, string>
   /** threads whose chat was sent but whose turn_id isn't known yet, oldest first */
   awaitingTurn: string[]
-  /** threads opened by accepting an offer, waiting for the turn with cause "offer" */
-  awaitingOffer: string[]
   placing: boolean
   focusId: string | null
 
@@ -46,8 +44,6 @@ type ThreadsState = {
   create: (anchor: Point, selection_ids?: string[]) => string
   /** a box that starts with Metis's answer (accepted offer, proactive help); doesn't take focus */
   createForAnswer: (anchor: Point) => string
-  /** opens a box for an accepted offer; the next turn with cause "offer" streams into it */
-  openForOffer: (anchor: Point) => string
   /** deletes for good (empty boxes, or the delete button in Geçmiş) */
   remove: (id: string) => void
   setArchived: (id: string, archived: boolean) => void
@@ -62,14 +58,13 @@ type ThreadsState = {
 const newId = () => Math.random().toString(36).slice(2, 10)
 const storageKey = (docId: string) => `metis:threads:${docId}`
 
-export const useThreads = create<ThreadsState>((set, get) => ({
+export const useThreads = create<ThreadsState>((set) => ({
   docId: null,
   threads: {},
   order: [],
   loose: [],
   turnToThread: {},
   awaitingTurn: [],
-  awaitingOffer: [],
   placing: false,
   focusId: null,
 
@@ -107,12 +102,6 @@ export const useThreads = create<ThreadsState>((set, get) => ({
       messages: [{ id: newId(), role: 'assistant', text: '', status: 'waiting' }],
     }
     set((s) => ({ threads: { ...s.threads, [id]: thread }, order: [...s.order, id] }))
-    return id
-  },
-
-  openForOffer: (anchor) => {
-    const id = get().createForAnswer(anchor)
-    set((s) => ({ awaitingOffer: [...s.awaitingOffer, id] }))
     return id
   },
 
@@ -194,25 +183,35 @@ function updateTurnMessage(turn_id: string, fn: (m: Message) => Message) {
   })
 }
 
+// Board first: when Metis acts on its own (proactive) or on an accepted offer, what it says
+// belongs on the board, next to the work (marks, notes, the question it asks). Those turns get
+// no box; their text is kept in Geçmiş. Only if the turn ends without drawing anything is a box
+// opened, so the answer is never lost.
+const offerAnchors: Point[] = []
+const fallbackAnchor = new Map<string, Point>()
+const drewOnBoard = new Set<string>()
+
+/** Accepting an offer: remember where it was, for the fallback box. */
+export function expectOfferTurn(at: Point) {
+  offerAnchors.push(at)
+}
+
+/** Called for every drawing command (not pan_to, offer or quiz). */
+export function markDrew(turn_id: string) {
+  drewOnBoard.add(turn_id)
+}
+
 export function onTurnStart(turn_id: string, cause: string) {
   const s = useThreads.getState()
   if (cause === 'chat' && !s.turnToThread[turn_id] && s.awaitingTurn.length > 0) {
     // the stream can announce the turn before POST /api/chat returns its id; chats run in order
     s.bindTurn(s.awaitingTurn[0], turn_id)
-  } else if (cause === 'offer' && !s.turnToThread[turn_id] && s.awaitingOffer.length > 0) {
-    // an accepted offer: the box was opened where the offer was
-    const threadId = s.awaitingOffer[0]
-    useThreads.setState((st) => ({
-      turnToThread: { ...st.turnToThread, [turn_id]: threadId },
-      awaitingOffer: st.awaitingOffer.slice(1),
-    }))
+  } else if (cause === 'offer' && !s.turnToThread[turn_id]) {
+    const at = offerAnchors.shift()
+    if (at) fallbackAnchor.set(turn_id, at)
   } else if (cause === 'proactive' && !s.turnToThread[turn_id]) {
-    // Metis stepped in by itself (e.g. after finished handwriting): answer next to that work
-    const anchor = proactiveAnchor()
-    if (anchor) {
-      const threadId = s.createForAnswer(anchor)
-      useThreads.setState((st) => ({ turnToThread: { ...st.turnToThread, [turn_id]: threadId } }))
-    }
+    const at = proactiveAnchor()
+    if (at) fallbackAnchor.set(turn_id, at)
   }
   if (useThreads.getState().turnToThread[turn_id]) {
     updateTurnMessage(turn_id, (m) => ({ ...m, status: 'streaming' }))
@@ -242,8 +241,24 @@ export const onToolStatus = (turn_id: string, label: string, status: string) => 
   updateTurnMessage(turn_id, (m) => ({ ...m, tool_label: status === 'done' ? undefined : label }))
 }
 
-export const onTurnDone = (turn_id: string) =>
+export const onTurnDone = (turn_id: string) => {
   updateTurnMessage(turn_id, (m) => ({ ...m, status: 'done', tool_label: undefined }))
+  const at = fallbackAnchor.get(turn_id)
+  fallbackAnchor.delete(turn_id)
+  if (!at || drewOnBoard.has(turn_id)) return
+  // nothing reached the board: show the answer in a box where it was meant to go
+  const loose = useThreads.getState().loose.find((l) => l.turn_id === turn_id)
+  if (!loose?.message.text.trim()) return
+  const threadId = useThreads.getState().createForAnswer(at)
+  useThreads.setState((st) => {
+    const t = st.threads[threadId]
+    return {
+      threads: { ...st.threads, [threadId]: { ...t, messages: [{ ...loose.message, status: 'done' }] } },
+      turnToThread: { ...st.turnToThread, [turn_id]: threadId },
+      loose: st.loose.filter((l) => l.turn_id !== turn_id),
+    }
+  })
+}
 
 export const onTurnError = (turn_id: string | null | undefined, message: string) => {
   if (turn_id) updateTurnMessage(turn_id, (m) => ({ ...m, status: 'error', text: m.text || message, tool_label: undefined }))
