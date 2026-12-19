@@ -25,6 +25,7 @@ class GetPageText:
         "in view, or when you need the exact wording before explaining or highlighting something."
     )
     input_model: ClassVar[type[BaseModel]] = GetPageTextInput
+    status_label: ClassVar[str] = "Sayfa okunuyor"
 
     def __init__(self, docs: DocumentSource) -> None:
         self.docs = docs
@@ -34,7 +35,7 @@ class GetPageText:
         if page is None:
             count = await self.docs.page_count(ctx.doc_id)
             raise ToolError(f"Page {args.page} does not exist; the document has {count} pages.")
-        return ToolResult(model_text=wrap_document(page.n, page.text), label=f"Read p.{page.n}")
+        return ToolResult(model_text=wrap_document(page.n, page.text), label=f"s.{page.n} okundu")
 
 
 class SearchDocumentInput(BaseModel):
@@ -48,6 +49,7 @@ class SearchDocument:
         "snippets. Use it before saying something is not in the document, and to find the page to show."
     )
     input_model: ClassVar[type[BaseModel]] = SearchDocumentInput
+    status_label: ClassVar[str] = "Dokümanda aranıyor"
     MAX_HITS = 8
 
     def __init__(self, docs: DocumentSource) -> None:
@@ -63,15 +65,15 @@ class SearchDocument:
                 if args.query.casefold() in low or all(t in low for t in terms):
                     hits.append(f"p.{n}: {line.strip()[:160]}")
         if not hits:
-            return ToolResult(model_text=f"No match for {args.query!r} in the document.", label=f"No match for '{args.query}'")
+            return ToolResult(model_text=f"No match for {args.query!r} in the document.", label=f"'{args.query}' bulunamadı")
         shown = hits[: self.MAX_HITS]
         more = f"\n({len(hits) - len(shown)} more matches not shown)" if len(hits) > len(shown) else ""
         # Snippets are document text: wrap them like any other page content (I6).
         body = "\n".join(shown)
-        first = shown[0].split(":")[0]
+        first = shown[0].split(":")[0].removeprefix("p.")
         return ToolResult(
             model_text=f"<document search=\"{_esc_attr(args.query)}\">\n{escape_document(body)}\n</document>{more}",
-            label=f"Found '{args.query}' on {first}",
+            label=f"'{args.query}' s.{first}'de bulundu",
         )
 
 

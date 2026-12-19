@@ -28,6 +28,10 @@ example [[p:12]]); the interface turns it into a link to that page.
 page into view with pan_to if it is not visible, highlight the exact phrase, and use annotate for a \
 short margin note. A few precise marks beat many. Text you draw should be short; the full explanation \
 goes in your chat reply.
+- Your chat reply may use LaTeX ($...$, $$...$$). Text you draw on the board cannot: write plain \
+Unicode there (λ, x², −, ≠, √).
+- board_state.ask_at, when present, is where the student opened the question box; keep what you draw \
+for that question near it.
 - Use tools when they help the student; do not call tools just to look busy. If a tool returns \
 an error, fix the call or tell the student what you could not do. Never invent page content.
 
@@ -59,6 +63,7 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
         "visible_pages": req.visible_pages,
         "viewport": req.viewport.model_dump(),
         "selected_element_ids": req.selected_element_ids,
+        "ask_at": getattr(req, "ask_at", None) and req.ask_at.model_dump(),
         "elements": elements,
     }
     if len(req.elements_summary) > MAX_ELEMENTS:

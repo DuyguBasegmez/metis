@@ -42,6 +42,7 @@ class GuardedTool:
         self.name: str = tool.name
         self.description: str = tool.description
         self.input_model: type[BaseModel] = tool.input_model
+        self.status_label: str = getattr(tool, "status_label", tool.name)
 
     async def run(self, args: Any, ctx: TurnCtx) -> ToolResult:
         notices = []

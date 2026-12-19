@@ -21,7 +21,7 @@ class ToolResult(BaseModel):
     model_text: str = Field(description="What the model reads back as the tool_result")
     ui_commands: list[UICommand] = []
     evidence_ref: str | None = None
-    label: str | None = Field(default=None, description="Short status line for the UI")
+    label: str | None = Field(default=None, description="Short status line for the UI, in Turkish")
 
 
 class ToolError(Exception):
@@ -32,6 +32,7 @@ class Tool(Protocol):
     name: ClassVar[str]
     description: ClassVar[str]
     input_model: ClassVar[type[BaseModel]]
+    status_label: ClassVar[str]  # user-facing, Turkish (SCOPE-v2.md 4.5), shown while the tool runs
 
     async def run(self, args: Any, ctx: TurnCtx) -> ToolResult: ...
 

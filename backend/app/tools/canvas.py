@@ -9,7 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, Literal
 
-from pydantic import BaseModel, Field, model_validator
+import re
+
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.agent import geometry as geo
 from app.agent.checks import CheckRegistry
@@ -89,6 +91,17 @@ def _ui(cmd) -> UICommand:
     return UICommand(root=cmd)
 
 
+_LATEX = re.compile(r"\$|\\[A-Za-z]+")
+CANVAS_TEXT_RULE = "Canvas text cannot render LaTeX: write plain Unicode (λ, x², −, ≠, √, ⇒) instead of $...$ or \\commands."
+
+
+def _no_latex(value: str | None) -> str | None:
+    """SCOPE-v2.md 4.5: canvas text (notes, write_text, offer) is plain Unicode."""
+    if value is not None and _LATEX.search(value):
+        raise ValueError(CANVAS_TEXT_RULE)
+    return value
+
+
 # ------------------------------------------------------------------ highlight
 
 
@@ -106,6 +119,7 @@ class Highlight:
         "phrase copied from that page's text. Use it to point at the sentence you are talking about."
     )
     input_model: ClassVar[type[BaseModel]] = HighlightInput
+    status_label: ClassVar[str] = "Vurgulanıyor"
 
     def __init__(self, docs: DocumentSource) -> None:
         self.docs = docs
@@ -117,7 +131,7 @@ class Highlight:
         return ToolResult(
             model_text=f"Highlighted {args.anchor_text!r} on p.{args.page}{_occ_note(m)}. Element ids: {', '.join(ids)}.",
             ui_commands=[_ui(cmd)],
-            label=f"Highlighted p.{args.page}",
+            label=f"s.{args.page} vurgulandı",
         )
 
 
@@ -131,13 +145,20 @@ class AnnotateInput(BaseModel):
         description="note = blue explanation. mistake = red, only for a handwritten line that a check found wrong "
         "(needs check_id and line_idx). unverified = orange 'check this?' mark.",
     )
-    note: str | None = Field(default=None, description="Short handwritten margin note; an arrow will point to the target")
+    note: str | None = Field(
+        default=None, description="Short handwritten margin note (plain Unicode, no LaTeX); an arrow points to the target"
+    )
     page: int | None = Field(default=None, ge=1, description="With anchor_text: the page of the phrase")
     anchor_text: str | None = Field(default=None, description="Target a phrase in the PDF (exact words from the page)")
     occurrence: int = Field(default=1, ge=1)
     element_ids: list[str] | None = Field(default=None, description="Target the student's own drawings/text by element id")
     check_id: str | None = Field(default=None, description="Target a handwritten line from a check-my-work result")
     line_idx: int | None = Field(default=None, ge=1, description="With check_id: the 1-based line number")
+
+    @field_validator("note")
+    @classmethod
+    def _note_plain(cls, v: str | None) -> str | None:
+        return _no_latex(v)
 
     @model_validator(mode="after")
     def _one_target(self):
@@ -160,10 +181,19 @@ class Annotate:
         "Red 'mistake' marks are only allowed on lines a check found wrong."
     )
     input_model: ClassVar[type[BaseModel]] = AnnotateInput
+    status_label: ClassVar[str] = "İşaretleniyor"
 
     def __init__(self, docs: DocumentSource, checks: CheckRegistry) -> None:
         self.docs = docs
         self.checks = checks
+
+    @staticmethod
+    def _label(args: AnnotateInput) -> str:
+        if args.anchor_text is not None:
+            return f"s.{args.page} işaretlendi"
+        if args.element_ids:
+            return "Çizimin işaretlendi"
+        return f"{args.line_idx}. satır işaretlendi"
 
     async def _target(self, args: AnnotateInput, ctx: TurnCtx) -> tuple[Rect, PageLayout, str]:
         if args.anchor_text is not None:
@@ -188,6 +218,7 @@ class Annotate:
 
     async def run(self, args: AnnotateInput, ctx: TurnCtx) -> ToolResult:
         target, layout, what = await self._target(args, ctx)
+        label = self._label(args)
         mark_id = ai_id()
         note = arrow_id = None
         if args.note:
@@ -205,7 +236,7 @@ class Annotate:
         return ToolResult(
             model_text=f"Drew a {args.severity} {args.kind} on {what}. Element ids: {', '.join(ids)}.",
             ui_commands=[_ui(cmd)],
-            label=f"Annotated {what}"[:80],
+            label=label,
         )
 
 
@@ -214,10 +245,15 @@ class Annotate:
 
 class WriteTextInput(BaseModel):
     page: int = Field(ge=1, description="The page whose margin the text goes into")
-    text: str = Field(min_length=1, description="Short handwritten text; keep it to a few lines")
+    text: str = Field(min_length=1, description="Short handwritten text, a few lines, plain Unicode (no LaTeX)")
     near_anchor_text: str | None = Field(default=None, description="Place it beside this phrase of the page")
     size: Literal["s", "m", "l"] = "m"
     color: Color = "blue"
+
+    @field_validator("text")
+    @classmethod
+    def _text_plain(cls, v: str) -> str:
+        return _no_latex(v)
 
 
 class WriteText:
@@ -227,6 +263,7 @@ class WriteText:
         "reminder. Optionally place it next to a phrase of that page."
     )
     input_model: ClassVar[type[BaseModel]] = WriteTextInput
+    status_label: ClassVar[str] = "Not yazılıyor"
 
     def __init__(self, docs: DocumentSource) -> None:
         self.docs = docs
@@ -237,7 +274,9 @@ class WriteText:
             near_y = m.rects[0].y
         else:
             layout = await _layout(self.docs, ctx, args.page)
-            near_y = layout.canvas_y + 80
+            ask = getattr(ctx.request, "ask_at", None)
+            on_page = ask is not None and layout.canvas_y <= ask.y <= layout.canvas_y + layout.height
+            near_y = ask.y if on_page else layout.canvas_y + 80  # beside the ask box when it is on this page
         text = geo.wrap_text(args.text, args.size)
         box = geo.text_box(text, args.size)
         at = geo.place_in_margin(layout, near_y, box, occupied(ctx))
@@ -246,7 +285,7 @@ class WriteText:
         cmd = WriteTextCommand(command_id=command_id(), cmd="write_text", id=eid, text=text, at=at,
                                size=args.size, color=args.color)
         return ToolResult(model_text=f"Wrote text in the margin of p.{args.page}. Element id: {eid}.",
-                          ui_commands=[_ui(cmd)], label=f"Wrote on p.{args.page}")
+                          ui_commands=[_ui(cmd)], label=f"s.{args.page} kenarına not yazıldı")
 
 
 # ------------------------------------------------------------------ pan_to
@@ -264,6 +303,7 @@ class PanTo:
         "not in view, so the student sees what you do."
     )
     input_model: ClassVar[type[BaseModel]] = PanToInput
+    status_label: ClassVar[str] = "Sayfaya gidiliyor"
 
     def __init__(self, docs: DocumentSource) -> None:
         self.docs = docs
@@ -276,7 +316,7 @@ class PanTo:
             rect = geo.view_rect(await _layout(self.docs, ctx, args.page))
         cmd = PanToCommand(command_id=command_id(), cmd="pan_to", rect=rect)
         return ToolResult(model_text=f"Moved the view to p.{args.page}.", ui_commands=[_ui(cmd)],
-                          label=f"Went to p.{args.page}")
+                          label=f"s.{args.page} gösteriliyor")
 
 
 # ------------------------------------------------------------------ erase
@@ -290,6 +330,7 @@ class Erase:
     name: ClassVar[str] = "erase"
     description: ClassVar[str] = "Erase drawings you made earlier, by element id. You can only erase your own (ai-...) elements."
     input_model: ClassVar[type[BaseModel]] = EraseInput
+    status_label: ClassVar[str] = "Siliniyor"
 
     async def run(self, args: EraseInput, ctx: TurnCtx) -> ToolResult:
         known = ai_ids_known(ctx)
@@ -297,4 +338,4 @@ class Erase:
         if bad:
             raise ToolError(f"Cannot erase {bad}: only your own elements (ai-...) that are on the board.")
         cmd = EraseCommand(command_id=command_id(), cmd="erase", ids=args.ids)
-        return ToolResult(model_text=f"Erased {len(args.ids)} element(s).", ui_commands=[_ui(cmd)], label="Erased")
+        return ToolResult(model_text=f"Erased {len(args.ids)} element(s).", ui_commands=[_ui(cmd)], label="Silindi")

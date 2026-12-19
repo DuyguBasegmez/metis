@@ -145,3 +145,31 @@ async def test_erase_only_own_known_elements():
     for bad in (["u1"], ["ai-99999999"]):
         with pytest.raises(ToolError, match="only your own"):
             await canvas(Erase()).run(EraseInput(ids=bad), c)
+
+
+# ---------------------------------------------------------------- contract details (SCOPE 4.5)
+
+@pytest.mark.parametrize("bad", ["$\\lambda$", "\\frac{1}{2}", "x = $2$"])
+def test_canvas_text_rejects_latex(bad):
+    with pytest.raises(ValueError, match="Unicode"):
+        WriteTextInput(page=1, text=bad)
+    with pytest.raises(ValueError, match="Unicode"):
+        AnnotateInput(kind="circle", page=1, anchor_text="matrix", note=bad)
+
+
+def test_canvas_text_accepts_unicode_math():
+    WriteTextInput(page=1, text="λ² − 4λ + 3 = 0 ⇒ λ = 1, 3")
+
+
+async def test_status_labels_are_turkish():
+    r = await canvas(Highlight(docs)).run(HighlightInput(page=2, anchor_text="characteristic polynomial"), ctx())
+    assert r.label == "s.2 vurgulandı"
+    assert canvas(Highlight(docs)).status_label == "Vurgulanıyor"
+
+
+async def test_write_text_goes_beside_ask_box():
+    from app.contracts.models import Point
+    c = ctx()
+    c.request.ask_at = Point(x=300, y=600)
+    at = (await canvas(WriteText(docs)).run(WriteTextInput(page=1, text="ipucu"), c)).ui_commands[0].root.at
+    assert abs(at.y + 12 - 600) < 30  # vertically centred on the ask box

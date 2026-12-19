@@ -212,17 +212,17 @@ class Tutor:
             problems = "; ".join(f"{'.'.join(map(str, err['loc']))}: {err['msg']}" for err in e.errors())
             return _error_result(tool_use_id, f"Invalid input: {problems}")
 
-        ctx.tool_status(name, "started", name)
+        ctx.tool_status(name, "started", getattr(tool, "status_label", name))
         try:
             result = await tool.run(args, ctx)
         except ToolError as e:
             stats.tool_errors += 1
-            ctx.tool_status(name, "error", str(e))
+            ctx.tool_status(name, "error", "Bu adım yapılamadı, yeniden deneniyor")
             return _error_result(tool_use_id, str(e))
         except Exception:
             log.exception("tool %s crashed", name)
             stats.tool_errors += 1
-            ctx.tool_status(name, "error", "internal error")
+            ctx.tool_status(name, "error", "Bu adım yapılamadı")
             return _error_result(tool_use_id, "The tool failed with an internal error.")
 
         for command in result.ui_commands:
