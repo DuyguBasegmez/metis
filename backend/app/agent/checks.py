@@ -1,8 +1,8 @@
 """Owner: B. Results of check-my-work runs, kept so the I1 guard can look them up.
 
 A check numbers the handwritten lines 1..n top to bottom (SCOPE-v2.md 4.8) and stores, per
-line, the Verifier status of the step *into* that line: line k's status is the Verifier
-transition from line k-1 to line k. Line 1 is the starting point and has no status.
+line, the Verifier status of the step *into* that line, i.e. `line_status[t.i] = t.status` for
+every Verifier transition t. Line 1 has a status only when the problem text was verified too.
 The check-my-work tool writes records; annotate's I1 guard only reads them.
 """
 
