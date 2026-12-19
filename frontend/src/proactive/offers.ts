@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { OfferCommand } from '../contracts'
-import { useThreads } from '../ask/threads'
+import { expectOfferTurn } from '../ask/threads'
 import { onSideCommand } from '../commands/player'
 import { onUICommand } from '../stream/dispatcher'
 import { send } from './watchers'
@@ -20,10 +20,10 @@ export const useOffers = create<OffersState>((set) => ({
   remove: (offer_id) => set((s) => ({ offers: s.offers.filter((o) => o.offer_id !== offer_id) })),
 }))
 
-/** Accept: open a box where the offer was; the backend starts a turn with cause "offer". */
+/** Accept: the backend starts a turn with cause "offer" and writes its help on the board there. */
 export function acceptOffer(offer: Offer) {
   useOffers.getState().remove(offer.offer_id)
-  useThreads.getState().openForOffer(offer.at)
+  expectOfferTurn(offer.at)
   void send({ type: 'offer_accepted', offer_id: offer.offer_id }, false)
 }
 

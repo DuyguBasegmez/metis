@@ -280,9 +280,10 @@ class WriteText:
             near_y = m.rects[0].y
         else:
             layout = await _layout(self.docs, ctx, args.page)
-            ask = getattr(ctx.request, "ask_at", None)
+            # beside the ask box, or where this turn's help belongs (accepted offer, finished handwriting)
+            ask = getattr(ctx.request, "ask_at", None) or getattr(ctx, "anchor", None)
             on_page = ask is not None and layout.canvas_y <= ask.y <= layout.canvas_y + layout.height
-            near_y = ask.y if on_page else layout.canvas_y + 80  # beside the ask box when it is on this page
+            near_y = ask.y if on_page else layout.canvas_y + 80
         text = geo.wrap_text(args.text, args.size)
         box = geo.text_box(text, args.size)
         at = geo.place_in_margin(layout, near_y, box, occupied(ctx))

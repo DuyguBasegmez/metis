@@ -7,7 +7,7 @@ import type {
   TurnStartEvent,
   UIEvent,
 } from '../contracts'
-import { onTextDelta, onToolStatus, onTurnDone, onTurnError, onTurnStart } from '../ask/threads'
+import { markDrew, onTextDelta, onToolStatus, onTurnDone, onTurnError, onTurnStart } from '../ask/threads'
 import { useMetis } from '../store'
 
 // Single entry point for everything arriving on GET /api/stream (SCOPE-v2.md 4.5),
@@ -55,6 +55,7 @@ export function dispatch<K extends StreamEventName>(name: K, data: Handlers[K]):
     }
     case 'ui': {
       const e = data as UIEvent
+      if (['highlight', 'annotate', 'write_text', 'draw_diagram'].includes(e.command.cmd)) markDrew(e.turn_id)
       if (uiListeners.size === 0) console.info('[metis] ui command (no player yet)', e.command)
       uiListeners.forEach((fn) => fn(e))
       break
