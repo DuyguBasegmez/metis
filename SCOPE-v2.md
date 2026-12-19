@@ -226,6 +226,11 @@ type UICommand = { command_id: string; animate?: boolean } & (
 );
 ```
 - Text sizes: `s` = 16, `m` = 20 (default), `l` = 28.
+- **Annotate notes** are drawn at size `s` (16) in the handwriting font (Excalifont), **verbatim**: the backend wraps them with `\n` and the frontend never re-wraps. Metrics for wrapping and placement: character width ≤ 0.6 × font size (measured: Turkish prose ≈ 0.48, digits and math ≈ 0.6, so 0.6 is a safe bound), line height 1.25 × font size. At 16 that is ≤ 41 characters per line in the 400-unit margin lane.
+- **Math:** answer text (`text_delta`) may use LaTeX (`$...$` inline, `$$...$$` display); the frontend renders it with KaTeX. Canvas text (`annotate` notes, `write_text`, `offer`) cannot render LaTeX: use plain Unicode there (λ, x², −, ≠, √).
+- **`pan_to`** fits the whole rect on screen (zooms as needed), so it can include the margin lane.
+- **`elements_summary`** contains user elements in or near the viewport plus **every** AI element in the document (with `author: "ai"`), so the backend can erase its own drawings and avoid overlapping off-screen notes.
+- **Tool status labels** (`tool_status.label`) are user-facing: write them in Turkish.
 - Applied AI elements become part of the scene and are saved by the normal debounced PUT. **The backend never writes the scene.**
 - The server validates every command before streaming it: schema, coordinates inside the document's canvas extents (+ a margin), and the I5 element budget.
 
