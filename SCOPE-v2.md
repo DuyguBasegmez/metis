@@ -36,7 +36,7 @@ Everything else in v1 (canvas concept, tools, deploy, demo flow) stays.
 | Viewport (handwriting, drawings, page) | Client exports viewport PNG |
 | Canvas structure | Simplified element JSON (id, type, position, size, text) |
 | Context | Pages in view, selection, recent quiz results, **learner model summary** |
-| **Behaviour events** | Client emits typed events (Section 4.1) |
+| **Behaviour events** | Client emits typed events (Section 4.4) |
 
 ### How the AI "draws"
 Unchanged: tools with page-relative/canvas coordinates or anchor text, resolved server-side to word boxes; draw commands streamed and animated stroke by stroke; Mermaid → `@excalidraw/mermaid-to-excalidraw` for diagrams.
@@ -75,7 +75,7 @@ One decision-maker (Tutor), one fast decision model in front of it, two determin
 
 ### 2.1 Pedagogical invariants (enforced in code)
 - **I1:** A red "mistake" mark requires `verifier.status == not_equivalent`. For `unparsed`, the agent may use only an orange "check this?" mark labelled *unverified*. Implemented as a guard on the `annotate` tool.
-- **I2:** No final answer to a quiz or check-my-work problem before the hint ladder (location → concept → next step), unless the user explicitly asks.
+- **I2:** No final answer to a quiz or check-my-work problem before the hint ladder (location → concept → next step), unless the user explicitly asks. *This one cannot be a tool decorator, because the answer would come out in the model's text: it is enforced by the prompt and measured by the eval (answer-leak rate).*
 - **I3:** Every learner-model write must carry an `evidence_ref` (quiz attempt id, check id or diagnostic id). No evidence, no write.
 - **I4:** At most 1 unsolicited offer per 60 s and per page. A dismissed offer doubles the cooldown.
 - **I5:** Per turn: at most 12 tool calls, 45 s wall clock, 25 canvas elements. If a budget runs out, stop and send what is ready.
@@ -88,7 +88,7 @@ Every Tutor turn and every trigger decision writes `{ts, trigger, options, chose
 
 ## 3. Proactive tutor (must-have, minimal)
 
-1. The client emits events (4.1). Cheap rules first: debounce, cooldown (I4).
+1. The client emits events (4.4). Cheap rules first: debounce, cooldown (I4).
 2. Surviving events go to **Jev** with a compact state (event, page, time on page, last quiz result, top-2 weak topics). The questions run in parallel in one request:
    - `intervention` (Choice): `stay_silent`, `offer_help_softly`, `step_in_now`
    - `help_kind` (Choice): `check_handwritten_work`, `explain_current_passage`, `ask_quick_check_question`, `review_weak_topic`
@@ -100,39 +100,167 @@ Every Tutor turn and every trigger decision writes `{ts, trigger, options, chose
 
 ---
 
-## 4. Contracts (frozen at the end of hour 1; owner: B)
+## 4. Contracts (owner: B)
 
-Contracts live in `contracts/`: `contracts.py` (Pydantic) is the source of truth, and `contracts.ts` is generated from it.
+**Source of truth:** the Pydantic models in `backend/app/contracts/`. The frontend types in `frontend/src/contracts.ts` are generated from them (`npm run gen:contracts` in `frontend/`, which runs `python -m app.contracts.export` and `json-schema-to-typescript`). Never edit the generated file by hand.
 
-### 4.1 Client → backend events
+**Changing the contract:** edit the Pydantic models, regenerate, commit with a message starting `contract:`, and tell the team before relying on the change.
+
+### 4.0 Conventions
+| Topic | Decision |
+|---|---|
+| URL prefix | Every backend route is under `/api`. Caddy sends `/api/*` to FastAPI and everything else to the frontend build. One origin, so no CORS in production |
+| Dev setup | FastAPI on `:8000`, Vite on `:5173` with `/api` proxied to `:8000`, Postgres on `:5432` |
+| JSON casing | snake_case everywhere on the wire, frontend included. No camelCase conversion |
+| IDs | UUID strings for DB rows. Canvas element ids are described in 4.2 |
+| Page numbers | **1-based** everywhere (API, prompts, UI). PyMuPDF is 0-based; convert at ingestion only |
+| Errors | Non-2xx → `{"error": {"code": "not_found", "message": "..."}}` |
+| Single user | No auth. One canvas scene and one running conversation per document |
+| Env vars | `ANTHROPIC_API_KEY`, `JEV_API_KEY`, `DATABASE_URL`, `DATA_DIR`, `MODEL` (default `claude-opus-5-5`) |
+
+### 4.1 Coordinates (the most important rule)
+- **1 canvas unit = 1 PDF point** (1/72 inch). An A4 page is 595 × 842 units.
+- Origin at the top-left, **y grows downward** (same as PyMuPDF, so no flipping).
+- Pages are stacked vertically at `x = 0` with a 60-unit gap: `canvas_y(1) = 0`, `canvas_y(n+1) = canvas_y(n) + height(n) + 60`.
+- **The backend computes the layout at upload** and stores `canvas_x` and `canvas_y` per page. The frontend places pages where the API says.
+- **Every coordinate on the wire is an absolute canvas coordinate.** The backend converts word boxes before sending (`canvas_x + x0`, `canvas_y + y0`, …). The frontend never does PDF math.
+- `Rect = {x, y, width, height}` (top-left + size). `Point = {x, y}`.
+- **Margin lane:** AI notes for page n go in the column `x ∈ [width + 40, width + 440]` within the page's vertical range. B's placement helper avoids existing elements using `elements_summary`.
+- Page images are rendered at 2× (144 DPI) and **shown at 1× size**.
+
+### 4.2 Canvas elements, ids and colors
+| Kind | Element `id` | `customData` |
+|---|---|---|
+| PDF page | `page-{doc_id}-{n}` (image, `locked: true`, `fileId` = same id) | `{"kind": "pdf_page", "page": n}` |
+| AI element | `ai-{8 hex}` **generated by the backend** | `{"author": "ai", "command_id": "..."}` |
+| User element | Excalidraw default | none, or `{"author": "user"}` |
+
+- Every drawing command carries the ids of the elements it creates. The agent uses them to erase or move its own drawings later, and I5 counts them.
+- Page images are not stored in the scene. On load, the frontend fetches `image_url` and converts it to a dataURL.
+- **Color names on the wire, hex chosen by A:** `ink`, `red`, `orange`, `blue`, `green`, `purple`, and highlights `hl_yellow`, `hl_green`, `hl_pink`.
+- **Severity → style is A's decision:** `mistake` = red, `unverified` = orange + "unverified" label, `note` = blue.
+
+### 4.3 HTTP endpoints
+```
+GET  /api/health                              -> {"ok": true}
+
+POST /api/documents          multipart file=<pdf>   -> Document          (C)
+GET  /api/documents                                 -> DocumentSummary[] (C)
+GET  /api/documents/{doc_id}                        -> Document          (C)
+GET  /api/documents/{doc_id}/pages/{n}.png          -> image/png         (C)
+GET  /api/documents/{doc_id}/scene                  -> Scene             (C)
+PUT  /api/documents/{doc_id}/scene     Scene        -> {"updated_at"}    (C)
+
+GET  /api/stream?doc_id=...        long-lived SSE, all backend → client messages (4.5)  (B)
+POST /api/chat                     ChatRequest   -> 202 {"turn_id"}                    (B)
+POST /api/events                   MetisEvent    -> 202 {"accepted": true}             (B)
+
+POST /api/quizzes/{quiz_id}/answers  QuizAnswers -> QuizResult                        (B)
+GET  /api/documents/{doc_id}/learner-model       -> LearnerModel                       (B)
+GET  /api/documents/{doc_id}/decisions           -> DecisionLogEntry[]                 (B)
+```
+- **One stream per open document.** The frontend opens `GET /api/stream` with `EventSource` when a document opens and keeps it open. Chat replies and proactive turns arrive on it. A cannot open a stream with a POST, which is why chat returns 202 rather than streaming its own reply.
+- **Scene saves:** the frontend PUTs the scene with a debounce (~2 s) **and flushes a save before sending `chat` or `handwriting_block_done`**, so the agent sees the current canvas.
+- **Quiz answers** are graded synchronously by the answers endpoint. The backend then feeds the result to the trigger gate itself, so the client does not send a separate `quiz_answered` event.
+
+### 4.4 Client → backend
 ```ts
-type MetisEvent =
+type ElementSummary = { id: string; type: string; author: "ai" | "user"; bbox: Rect; text?: string };
+
+type EventContext = {
+  doc_id: string;
+  visible_pages: number[];
+  viewport: Rect;                     // canvas units of what's on screen
+  selected_element_ids: string[];
+  elements_summary: ElementSummary[]; // elements in or near the viewport; no page images; freedraw as bbox only
+  viewport_png?: string;              // base64 PNG, no data: prefix, long side <= 1568 px
+};
+
+type ChatRequest = EventContext & { message: string };   // viewport_png required
+
+type MetisEvent = EventContext & (
   | { type: "page_dwell"; page: number; seconds: number }
-  | { type: "handwriting_block_done"; element_ids: string[]; bbox: Rect; page?: number }
-  | { type: "quiz_answered"; attempt_id: string; correct: boolean }
+  | { type: "handwriting_block_done"; element_ids: string[]; bbox: Rect; page?: number }  // viewport_png required
+  | { type: "offer_accepted"; offer_id: string }   // starts a Tutor turn with the offer's planned help_kind
   | { type: "offer_dismissed"; offer_id: string }
-  | { type: "chat"; message: string };
-// Every event carries: doc_id, visible_pages, viewport_png?, selection?, elements_summary
+);
 ```
-`POST /events` → 202. The decision is streamed on the same SSE channel as chat.
+`viewport_png` is sent only with `chat` and `handwriting_block_done`. Other events are small and frequent.
 
-### 4.2 Backend → client UI commands (SSE)
+### 4.5 Backend → client stream (SSE on `/api/stream`)
+Each message is `event: <name>` + `data: <json>`. Everything belonging to a turn carries its `turn_id`. The frontend queues `ui` commands and **plays them in order**; with `animate: true` (default), elements appear one after another (~150–400 ms each, arrows drawn progressively).
+
+| `event` | `data` | Frontend does |
+|---|---|---|
+| `turn_start` | `{turn_id, cause: "chat" \| "proactive" \| "offer" \| "quiz", goal?}` | Opens a new assistant message and disables input |
+| `text_delta` | `{turn_id, text}` | Appends text. `[[p:12]]` renders as a chip that pans to page 12 |
+| `tool_status` | `{turn_id, tool, status: "started" \| "done" \| "error", label}` | Shows a small status line |
+| `ui` | `{turn_id, command: UICommand}` | Queues and plays the command |
+| `decision` | `{entry: DecisionLogEntry}` | Appends to the decision log panel (may arrive with no turn, e.g. `stay_silent`) |
+| `done` | `{turn_id}` | Closes the message and re-enables input |
+| `error` | `{turn_id?, message}` | Shows the error and re-enables input |
+| `ping` | `{}` | Every 15 s, keeps proxies from closing the stream. Ignore |
+
 ```ts
-type UICommand =
-  | { cmd: "text_delta"; text: string }
-  | { cmd: "highlight"; page: number; rects: Rect[]; color: "yellow" | "green" }
-  | { cmd: "annotate"; kind: "circle" | "underline"; target: Rect; severity: "mistake" | "unverified" | "note";
-      note?: { text: string; at: Point }; arrow: boolean }
-  | { cmd: "write_text"; text: string; at: Point }
-  | { cmd: "draw_diagram"; mermaid: string; anchor_page: number }   // stretch 1; kept in the contract so it needs no change later
-  | { cmd: "pan_to"; page: number; rect?: Rect }
-  | { cmd: "offer"; offer_id: string; text: string; at: Point }
-  | { cmd: "quiz"; quiz_id: string; question: string; at: Point }
-  | { cmd: "decision"; entry: DecisionLogEntry };
-```
-The server validates every command (schema, coordinates inside canvas extents, element budget) before it is streamed or saved.
+type Color = "ink" | "red" | "orange" | "blue" | "green" | "purple";
+type HighlightColor = "hl_yellow" | "hl_green" | "hl_pink";
 
-### 4.3 Tool interface
+type UICommand = { command_id: string; animate?: boolean } & (
+  | { cmd: "highlight"; ids: string[]; rects: Rect[]; color?: HighlightColor }   // one rect per text line; ids[i] ↔ rects[i]
+  | { cmd: "annotate"; kind: "circle" | "underline" | "box"; target: Rect;
+      severity: "mistake" | "unverified" | "note";
+      mark_id: string;
+      note?: { id: string; text: string; at: Point };   // at = top-left, placed in the margin lane by B
+      arrow_id?: string }                               // present → A draws an arrow from the note to the target
+  | { cmd: "write_text"; id: string; text: string; at: Point; size?: "s" | "m" | "l"; color?: Color }
+  | { cmd: "draw_diagram"; id: string; mermaid: string; at: Point }   // stretch 1
+  | { cmd: "pan_to"; rect: Rect }                                      // B resolves page/anchor → rect
+  | { cmd: "erase"; ids: string[] }                                    // AI elements only
+  | { cmd: "offer"; offer_id: string; id: string; text: string; at: Point }   // hand-drawn margin note with accept/dismiss
+  | { cmd: "quiz"; quiz: Quiz }                                        // rendered as a card in the chat panel
+);
+```
+- Text sizes: `s` = 16, `m` = 20 (default), `l` = 28.
+- Applied AI elements become part of the scene and are saved by the normal debounced PUT. **The backend never writes the scene.**
+- The server validates every command before streaming it: schema, coordinates inside the document's canvas extents (+ a margin), and the I5 element budget.
+
+**Example turn** (A builds the client-side mock from this):
+```
+event: turn_start
+data: {"turn_id":"t1","cause":"chat"}
+
+event: tool_status
+data: {"turn_id":"t1","tool":"search_document","status":"done","label":"Found 'eigenvalue' on p.12"}
+
+event: ui
+data: {"turn_id":"t1","command":{"command_id":"c1","cmd":"pan_to","rect":{"x":0,"y":10200,"width":1000,"height":842}}}
+
+event: ui
+data: {"turn_id":"t1","command":{"command_id":"c2","cmd":"highlight","ids":["ai-1a2b3c4d"],"rects":[{"x":72,"y":10410,"width":180,"height":14}],"color":"hl_yellow"}}
+
+event: ui
+data: {"turn_id":"t1","command":{"command_id":"c3","cmd":"annotate","kind":"circle","target":{"x":66,"y":10404,"width":192,"height":26},"severity":"note","mark_id":"ai-5e6f7a8b","note":{"id":"ai-9c0d1e2f","text":"λ: how much the\nvector stretches","at":{"x":640,"y":10380}},"arrow_id":"ai-3a4b5c6d"}}
+
+event: text_delta
+data: {"turn_id":"t1","text":"An eigenvalue tells you how much a vector is stretched [[p:12]]."}
+
+event: done
+data: {"turn_id":"t1"}
+```
+
+### 4.6 Quiz
+```ts
+type Quiz = { quiz_id: string; questions: {
+  question_id: string; kind: "multiple_choice" | "short_answer";
+  prompt: string; choices?: string[]; page_refs: number[] }[] };
+
+type QuizAnswers = { answers: { question_id: string; answer: string }[] };
+type QuizResult  = { results: { question_id: string; attempt_id: string; correct: boolean;
+                                feedback: string; page_refs: number[] }[] };
+```
+The answer key stays server-side. Each graded answer becomes an `evidence` row (I3).
+
+### 4.7 Tool interface
 ```python
 class Tool(Protocol):
     name: str
@@ -140,30 +268,63 @@ class Tool(Protocol):
     async def run(self, args, ctx: TurnCtx) -> ToolResult: ...
 # ToolResult = {model_text: str, ui_commands: list[UICommand], evidence_ref: str | None}
 ```
-The loop only sees `Tool`. Invariants (I1–I5) are **decorators wrapped around tools**, so tools stay rule-free and every rule lives in one place (`agent/invariants.py`). The Verifier (owned by C) is called only through its API (4.4), which keeps the B ↔ C seam clean.
+The loop only sees `Tool`. Invariants I1, I3, I4 and I5 are **decorators wrapped around tools**, so tools stay rule-free and every rule lives in `agent/invariants.py`. The Verifier (owned by C) is called only through its API (4.8). If an anchor text isn't found, the tool returns an error to the model so it can retry; it never guesses coordinates.
 
-**Repo layout (avoids merge conflicts):** `frontend/` A · `agent/`, `tools/`, `contracts/` B · `verifier/`, `ingest/`, `eval/`, `deploy/` C. Only B edits `contracts/`.
-
-### 4.4 Verifier API
+### 4.8 Verifier API
 ```python
 verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> {
   "transitions": [{"i": int, "status": "equivalent" | "implication_only" | "not_equivalent" | "unparsed",
                    "method": "symbolic" | "numeric"}],
   "first_error_idx": int | None }
 ```
-- Plain-text math (as in v1), parsed with SymPy using implicit multiplication and `^` as power.
+- Plain-text math, parsed with SymPy using implicit multiplication and `^` as power.
 - `parse_expr` uses `eval` internally, so input is character-whitelisted and the verifier runs in a separate process with a 3 s timeout, a memory cap and no network.
 - Equations compare solution sets, so squaring both sides gives `implication_only` (a warning, not an error). Expressions fall back to 10-point numeric checks when `simplify` fails.
 
-### 4.5 Learner model (Postgres)
+### 4.9 Database (Postgres)
 ```
-topics(id, doc_id, name, page_refs int[])
-mastery(topic_id, p_mastery float, n_obs int, updated_at)
-evidence(id, topic_id, kind[quiz|check|diagnostic], ref_id, correct bool, note text, created_at)
-hypotheses(id, topic_id, text, prob float, status[open|confirmed|rejected], evidence_ids text[])
-decision_log(id, ts, trigger, payload jsonb)
+documents     (id, title, filename, page_count, created_at)                                  -- C
+pages         (document_id, n, width, height, canvas_x, canvas_y, text,
+               words jsonb  -- [[x0,y0,x1,y1,"word",block,line,word_no], ...] page coords
+               tsv tsvector, pk(document_id, n))                                              -- C
+scenes        (document_id pk, elements jsonb, updated_at)                                    -- C
+turns         (id, document_id, cause, created_at)                                            -- B
+messages      (id, document_id, seq, role, content jsonb, created_at)  -- append-only (Opus 5.5)  -- B
+quizzes       (id, document_id, questions jsonb, answer_key jsonb, created_at)                -- B
+quiz_attempts (id, quiz_id, question_id, answer, correct, feedback, created_at)               -- B
+topics        (id, document_id, name, page_refs int[])                                        -- C
+mastery       (topic_id, p_mastery float, n_obs int, updated_at)                              -- C
+evidence      (id, topic_id, kind[quiz|check|diagnostic], ref_id, correct bool, note, created_at)  -- C
+hypotheses    (id, topic_id, text, prob float, status[open|confirmed|rejected], evidence_ids text[])  -- C
+decision_log  (id, ts, document_id, trigger, payload jsonb)                                   -- B
 ```
-The mastery update is BKT with fixed parameters: deterministic and explainable in one sentence.
+The mastery update is BKT with fixed parameters: deterministic and explainable in one sentence. Files: `{DATA_DIR}/{doc_id}/source.pdf` and `{DATA_DIR}/{doc_id}/pages/{n}.png`.
+
+### 4.10 Repo layout (ownership avoids merge conflicts)
+```
+frontend/                      A   (Vite + React + TS + Excalidraw)
+  src/contracts.ts             generated, never edited by hand
+backend/
+  app/main.py, config.py, db.py   shared; small edits only
+  app/contracts/               B   (source of truth)
+  app/agent/                   B   loop, invariants, trigger gate, decision log
+  app/tools/                   B
+  app/api/                     B: stream, chat, events, quizzes · C: documents, scene
+  app/ingest/                  C   PDF → pages, PNGs, word boxes
+  app/verifier/                C
+  app/learner/                 C   topics, mastery, evidence, hypotheses
+  eval/                        C
+deploy/Caddyfile               C
+docker-compose.yml, .env.example
+```
+Only B edits `app/contracts/`.
+
+### 4.11 Who mocks what
+- **A** builds against a client-side mock stream (the 4.5 example) and a fixture `Document`, so A is never blocked.
+- **B** tests the agent with `curl -N /api/stream` in one terminal and `curl -X POST /api/chat` in another. No UI needed.
+- **C** delivers upload + `GET /api/documents/{id}` + page PNGs first, since A and B both depend on them.
+
+**First integration check:** upload a PDF → pages appear on the canvas → a hardcoded `highlight` on p.1 lands exactly on the right word. If that works, the coordinate contract works.
 
 ---
 
@@ -214,7 +375,7 @@ Files: PDFs + page PNGs (Docker volume)
 ```
 **Why our own loop on the Messages API:** tools act on live UI state, latency matters, and we need the invariant layer between the model and the effectors. A framework would put that layer out of reach.
 
-**Deploy:** Docker Compose (Caddy serving the frontend build + reverse proxy with automatic HTTPS, FastAPI, Postgres) on `groupX.gdgoncampusyu.com`. Secrets in a gitignored `.env`. **Hello world deployed within the first hour.**
+**Deploy:** Docker Compose (Caddy serving the frontend build + reverse proxy with automatic HTTPS, FastAPI, Postgres) on `groupX.gdgoncampusyu.com`. HTTP is enough for the hackathon, so the Caddyfile keeps an `http://` site block as a fallback: a certificate problem must never take the demo down. Secrets in a gitignored `.env`. **Hello world deployed within the first hour.**
 
 ---
 
@@ -232,8 +393,8 @@ Files: PDFs + page PNGs (Docker volume)
 - API keys only on the server; the frontend never calls model APIs directly.
 - Upload: PDF MIME + magic-byte check, ≤ 20 MB, ≤ 40 pages, rendered in a worker with a timeout.
 - Rate limit per IP on `/chat` and `/events` (slowapi or Caddy).
-- Command validation (4.2) and invariants I5–I6.
-- Verifier sandbox (4.4).
+- Command validation (4.5) and invariants I5–I6.
+- Verifier sandbox (4.8).
 - CORS locked to our domain; HTTPS via Caddy; Postgres not exposed outside the Compose network.
 - No uploaded content in logs; the demo DB is wiped before judging.
 
@@ -262,7 +423,7 @@ LLM-as-judge is used only for hint quality. Correctness and diagnosis are measur
 |---|---|---|---|
 | 11–12 | Vite + React + Excalidraw, pan/draw; **client-side mock SSE stream** built from `contracts.ts` (A is never blocked by B) | **Contracts (Section 4)**, loop skeleton with mock tools, first Claude call | VM, Compose, Postgres, Caddy, deploy |
 | 12–14 | PDF pages on canvas, save/load scene | Real SSE endpoint, Tutor loop + read/study tools, canvas tool schemas, anchor-text → coords, invariant decorators + command validator | Upload → PyMuPDF, learner-model tables; everyone writes ~7 eval samples in short breaks |
-| 14–16 | Apply commands + animation, highlight, pan_to, event emitter | `annotate` with I1 wired to the Verifier API, trigger gate (Jev + fallback), diagnose tools, decision log | **Verifier service** (4.4), security list, rate limits |
+| 14–16 | Apply commands + animation, highlight, pan_to, event emitter | `annotate` with I1 wired to the Verifier API, trigger gate (Jev + fallback), diagnose tools, decision log | **Verifier service** (4.8), security list, rate limits |
 | 16–17:30 | Check-my-work UX, offer bubble, decision log panel | Check-my-work end to end with A, prompt tuning, viewport context, eval hooks | Eval runner, README, architecture diagram, demo PDF |
 | 17:30–18:30 | Polish only; stretch 1 if everything is green | Fix what the eval shows | Eval table, rehearsal on the live URL, **backup demo video** |
 | **18:30** | **Feature freeze.** Fixes only. | | |
@@ -285,10 +446,10 @@ LLM-as-judge is used only for hint quality. Correctness and diagnosis are measur
 | Risk | Mitigation |
 |---|---|
 | Coordinate mapping (PDF points → canvas) is off | One shared conversion function, tested at 12:00 with a single highlight |
-| Large PDFs slow the canvas | Render at ~1.5x, cap at 40 pages |
+| Large PDFs slow the canvas | Render at 2x, shown at 1x; cap at 40 pages |
 | AI drawings overlap the page | Margin-placement helper: free column to the right of the page |
 | LLM latency | Stream text first, animate drawings as tool calls arrive; the trigger gate keeps proactive decisions sub-second |
 | Vision misreads handwriting → Verifier checks the wrong thing | Show "I read: …" and let the user correct; unparsed → orange, never red |
-| Jev is new and external (API outage, key, unknown failure modes) | 1.5 s timeout → rule fallback; self-explanatory option names; trigger-gate eval suite |
+| Jev is new and external (API access, key, unknown failure modes) | Make one real Jev call before building on it; build the rule fallback first (it is also the cut plan); 1.5 s timeout → rule fallback; self-explanatory option names; trigger-gate eval suite |
 | Proactive offers feel annoying | I4 cooldowns, backoff on dismiss, `stay_silent` as the default |
 | Non-deterministic agent in a live demo | Invariants bound behaviour; rehearse twice on the live URL; backup video |
