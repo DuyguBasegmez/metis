@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getDocument, getHealth } from './api/client'
+import { AskLayer } from './ask/AskLayer'
+import { useThreads } from './ask/threads'
 import { Canvas } from './canvas/Canvas'
 import { openDocument } from './canvas/scene'
-import { ChatPanel } from './chat/ChatPanel'
+import { HistoryPanel } from './chat/HistoryPanel'
 import { DOC_ID, IS_MOCK, SHOW_DEBUG } from './config'
 import { DebugPanel } from './debug/DebugPanel'
 import { useMetis } from './store'
+import { connectStream } from './stream/connection'
 
 // React StrictMode runs effects twice in dev; the document must only be opened once.
 let documentRequested = false
@@ -16,6 +19,7 @@ export default function App() {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const docStatus = useMetis((s) => s.docStatus)
   const docError = useMetis((s) => s.docError)
+  const historyOpen = useMetis((s) => s.historyOpen)
 
   useEffect(() => {
     getHealth()
@@ -31,32 +35,30 @@ export default function App() {
     getDocument(DOC_ID)
       .then(async (doc) => {
         await openDocument(doc)
+        useThreads.getState().load(doc.id)
+        connectStream(doc.id)
         setDocument(doc)
       })
       .catch((e: Error) => setDocError(e.message))
   }, [])
 
   return (
-    <div className="app">
+    <div className={`app${historyOpen ? ' with-history' : ''}`}>
       <div className="canvas-pane">
         <Canvas />
+        <AskLayer />
         {docStatus === 'loading' && <div className="canvas-overlay">{t('document.loading')}</div>}
         {docStatus === 'error' && (
           <div className="canvas-overlay error">{t('document.load_error', { message: docError })}</div>
         )}
         {!DOC_ID && <div className="canvas-overlay">{t('document.none_selected')}</div>}
-      </div>
-      <aside className="side-pane">
-        <header className="side-header">
-          <h2>{t('app.title')}</h2>
+        <div className="status-strip">
           {IS_MOCK && <span className="badge">{t('app.mock_badge')}</span>}
-        </header>
-        <small className="muted">
-          {backendOk === null ? t('app.backend_checking') : backendOk ? t('app.backend_ok') : t('app.backend_down')}
-        </small>
-        <ChatPanel />
+          {backendOk === false && <span className="badge error">{t('app.backend_down')}</span>}
+        </div>
         {SHOW_DEBUG && <DebugPanel />}
-      </aside>
+      </div>
+      {historyOpen && <HistoryPanel />}
     </div>
   )
 }

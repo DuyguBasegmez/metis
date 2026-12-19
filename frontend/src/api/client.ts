@@ -1,6 +1,6 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
-import type { Document, Scene } from '../contracts'
+import type { ChatRequest, Document, Scene, TurnAccepted } from '../contracts'
 import { IS_MOCK } from '../config'
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -47,5 +47,17 @@ export async function putScene(docId: string, scene: Scene): Promise<void> {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(scene),
+  })
+}
+
+export async function postChat(req: ChatRequest): Promise<TurnAccepted> {
+  if (IS_MOCK) {
+    const { mockPostChat } = await import('../stream/mockBackend')
+    return mockPostChat(req)
+  }
+  return request('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(req),
   })
 }

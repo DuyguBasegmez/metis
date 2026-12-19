@@ -1,8 +1,6 @@
 {
   "app": {
     "title": "Metis",
-    "backend_checking": "Sunucu kontrol ediliyor…",
-    "backend_ok": "Sunucuya bağlı",
     "backend_down": "Sunucuya ulaşılamıyor",
     "mock_badge": "Deneme modu"
   },
@@ -11,8 +9,38 @@
     "load_error": "Belge yüklenemedi: {{message}}",
     "none_selected": "Henüz bir belge açılmadı. Deneme için adrese ?mock ekleyin."
   },
-  "chat": {
-    "placeholder": "Sohbet burada olacak."
+  "ask": {
+    "button": "Sor",
+    "button_title": "Soru kutusu aç (Shift+Boşluk imlecin olduğu yere açar). Bir şey seçiliyse yanına açılır ve seçim soruya eklenir.",
+    "placing_hint": "Sorunu sormak istediğin yere tıkla (Esc ile vazgeç)",
+    "title": "Metis'e sor",
+    "placeholder": "Ne sormak istersin? (Enter ile gönder)",
+    "followup_placeholder": "Devam sorusu…",
+    "send": "Gönder",
+    "thinking": "Düşünüyor…",
+    "collapse": "Küçült",
+    "close": "Kapat (Geçmiş'te kalır)",
+    "page_chip": "s. {{n}}",
+    "send_failed": "Gönderilemedi: {{message}}",
+    "shortcut": "Shift+Boşluk",
+    "attached_one": "{{count}} çizim eklendi",
+    "attached_other": "{{count}} çizim eklendi",
+    "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek"
+  },
+  "history": {
+    "button": "Geçmiş",
+    "title": "Sohbet geçmişi",
+    "close": "Kapat",
+    "empty": "Henüz soru sorulmadı. Tuvalde Shift+Boşluk'a bas ya da Sor'a tıkla.",
+    "show_on_canvas": "Tuvalde göster",
+    "cause": {
+      "proactive": "Metis kendiliğinden yazdı",
+      "offer": "Kabul ettiğin öneri",
+      "quiz": "Test"
+    },
+    "closed": "kapatıldı",
+    "delete": "Sil",
+    "delete_confirm": "Bu soru ve yanıtı silinsin mi?"
   },
   "debug": {
     "title": "Geliştirici paneli",
@@ -24,6 +52,7 @@
     "capturing": "Alınıyor…",
     "save_now": "Şimdi kaydet",
     "last_saved": "Son kayıt: {{time}}",
-    "never_saved": "Henüz kaydedilmedi"
+    "never_saved": "Henüz kaydedilmedi",
+    "last_request": "Son gönderilen istek"
   }
 }

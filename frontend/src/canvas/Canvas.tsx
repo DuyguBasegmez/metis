@@ -4,13 +4,48 @@ import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState } from '@excalidraw/excalidraw/types'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { openAskBox } from '../ask/openAskBox'
+import { useThreads } from '../ask/threads'
 import { EXCALIDRAW_LANG } from '../i18n'
 import { useMetis } from '../store'
-import { setExcalidrawApi } from './excalidrawApi'
+import { useCamera } from './camera'
+import { getExcalidrawApi, setExcalidrawApi } from './excalidrawApi'
 import { scheduleSave } from './scene'
 import { getElementsSummary, getSelectedIds, getViewportRect, getVisiblePages } from './viewport'
 
 const VIEWPORT_INFO_THROTTLE_MS = 300
+
+function TopRightButtons() {
+  const { t } = useTranslation()
+  const historyOpen = useMetis((s) => s.historyOpen)
+  const placing = useThreads((s) => s.placing)
+  return (
+    <div className="canvas-actions">
+      <button
+        className={`canvas-action primary${placing ? ' active' : ''}`}
+        title={t('ask.button_title')}
+        onClick={() => {
+          if (useThreads.getState().placing) useThreads.getState().setPlacing(false)
+          else if (getSelected().length) openAskBox()
+          else useThreads.getState().setPlacing(true)  // click-to-place; the click attaches nearby marks
+        }}
+      >
+        {t('ask.button')} <kbd>{t('ask.shortcut')}</kbd>
+      </button>
+      <button
+        className={`canvas-action${historyOpen ? ' active' : ''}`}
+        onClick={() => useMetis.getState().setHistoryOpen(!historyOpen)}
+      >
+        {t('history.button')}
+      </button>
+    </div>
+  )
+}
+
+function getSelected(): string[] {
+  const api = getExcalidrawApi()
+  return api ? getSelectedIds(api.getAppState()) : []
+}
 
 // Owner: A. PDF pages (locked images), user ink and AI drawings all live on this one canvas.
 // Coordinate rules: SCOPE-v2.md section 4.1.
@@ -20,6 +55,11 @@ export function Canvas() {
 
   function handleChange(elements: readonly ExcalidrawElement[], appState: AppState) {
     scheduleSave()
+
+    const cam = useCamera.getState()
+    if (cam.scrollX !== appState.scrollX || cam.scrollY !== appState.scrollY || cam.zoom !== appState.zoom.value) {
+      cam.set(appState.scrollX, appState.scrollY, appState.zoom.value)
+    }
 
     const now = performance.now()
     if (now - lastInfoAt.current < VIEWPORT_INFO_THROTTLE_MS) return
@@ -40,6 +80,9 @@ export function Canvas() {
       <Excalidraw
         excalidrawAPI={setExcalidrawApi}
         onChange={handleChange}
+        onScrollChange={(x, y, zoom) => useCamera.getState().set(x, y, zoom.value)}
+        onPointerUpdate={({ pointer }) => useCamera.getState().setPointer({ x: pointer.x, y: pointer.y })}
+        renderTopRightUI={() => <TopRightButtons />}
         langCode={EXCALIDRAW_LANG[i18n.language] ?? 'en'}
         initialData={{ appState: { viewBackgroundColor: '#f4f3ef' } }}
       />

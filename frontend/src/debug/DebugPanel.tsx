@@ -9,6 +9,7 @@ export function DebugPanel() {
   const { t } = useTranslation()
   const info = useMetis((s) => s.viewportInfo)
   const lastSavedAt = useMetis((s) => s.lastSavedAt)
+  const lastRequest = useMetis((s) => s.lastRequest)
   const [shot, setShot] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -23,7 +24,7 @@ export function DebugPanel() {
 
   const v = info?.viewport
   return (
-    <details className="debug-panel" open>
+    <details className="debug-panel">
       <summary>{t('debug.title')}</summary>
       <dl>
         <dt>{t('debug.viewport')}</dt>
@@ -45,6 +46,23 @@ export function DebugPanel() {
         <button onClick={() => void flushSave()}>{t('debug.save_now')}</button>
       </div>
       {shot && <img className="debug-shot" src={`data:image/png;base64,${shot}`} alt="" />}
+      {lastRequest && (
+        <>
+          <div className="muted">{t('debug.last_request')}</div>
+          <pre className="debug-json">
+            {JSON.stringify(
+              {
+                ...lastRequest,
+                viewport_png: lastRequest.viewport_png
+                  ? `<${Math.round((lastRequest.viewport_png.length * 3) / 4 / 1024)} KB png>`
+                  : null,
+              },
+              null,
+              1,
+            )}
+          </pre>
+        </>
+      )}
     </details>
   )
 }
