@@ -19,39 +19,128 @@ Hazır hesap gerekmiyor: giriş ekranında **Kayıt ol** sekmesinden e-posta ve 
 
 ## Agentic Mimari
 
-Metis tek bir prompt'tan metin döndürmez. Üç ayrı karar katmanı var: **ne zaman** yardım edileceğine karar veren bir tetikleyici kapı, **nasıl** yardım edileceğini araç çağırarak yürüten bir Tutor döngüsü ve AI'nın yanılmasının pahalı olduğu yerlerde (matematiksel doğruluk) son sözü söyleyen **deterministik doğrulayıcılar**.
+Metis tek bir prompt'tan metin döndürmez. **İki hızlı bir sistemdir:** her olayda ~130 ms içinde "şimdi müdahale etmeli miyim?" kararını veren kalibre bir karar modeli (**System 1**) ve gerektiğinde araç çağırarak öğreten bir ajan (**System 2**). İkisinin arasında, model ne isterse istesin ihlal edilemeyen bir **değişmez katmanı** durur; matematiksel doğruluğa ise LLM değil **sembolik doğrulayıcı** karar verir.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tetikleyici kapıda Jev (`typesafe/jev-1.16`). Öğrencinin nasıl öğrendiğine dair kısa pedagojik hafıza özeti için Claude Haiku. Model `MODEL` ayarıyla seçilir. Matematik doğrulaması LLM değil, SymPy.
+- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tur sonrası yansıtma Claude Haiku 5.5. Tetikleyici kapıda Jev (`typesafe/jev-1.16`, kalibre karar modeli). Model `MODEL` ayarıyla seçilir. Matematik doğrulaması LLM değil, SymPy.
 - **Agent Araçları (Tools, 13):**
-  - *Belge:* `get_page_text`, `search_document` (belge haritası ile birlikte: her sayfanın başlık ve terimleri)
-  - *Tuval:* `highlight`, `annotate` (not + ok, daire; PDF'teki bir resim ya da grafiğe de), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
+  - *Belge:* `get_page_text`, `search_document`
+  - *Tuval:* `highlight`, `annotate` (daire/kutu/alt çizgi + not + ok; hedef: metin, öğrencinin çizimi, kontrol edilmiş satır ya da **PDF'teki şekil ve bölgesi**), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
   - *Kontrol:* `check_handwritten_work` (satırları ayır → görsel okuma → SymPy doğrulayıcı), `recheck_work` (öğrenci "şunu yanlış okudun" derse)
   - *Öğrenme:* `make_quiz`, `record_hypotheses`, `resolve_hypotheses`, `study_overview`
+
 - **Çok Adımlı Akış:**
-  1. **Olay alınır.** Ya öğrenci tuvalde bir yeri işaretleyip soru sorar (sorma kutusu, sesli soru da olur), ya da davranış olayları gelir: aynı sayfada 30 sn takılı kalma, bir el yazısı bloğunu bitirme, basılı metnin altını çizip "?" koyma, test cevaplama. Her olayla birlikte görünen sayfaların metni, tuvaldeki elemanlar ve ekran görüntüsü gider.
-  2. **Kapı karar verir.** Ucuz kurallar + bekleme süreleri + Jev: `stay_silent` / `offer_help_softly` (tuvalde "Açıklayayım mı?" teklifi) / `step_in_now`. Her karar gerekçesiyle **Karar günlüğüne** yazılır (arayüzde "Neden?" paneli).
-  3. **Tutor araçlarla çalışır.** Claude araç döngüsü: belgeyi arar, doğru sayfaya gider, tanımı vurgular, kenara not yazar; çözümü kontrol eder ya da test kartı üretir. Komutlar SSE ile canlı akar ve tuvalde çizilir; metin sorma kutusuna gelir. Kendiliğinden yapılan yardımın içeriği kutuya değil tuvale yazılır.
-  4. **Sonuç doğrulanır.** Kırmızı "hata" işareti yalnızca SymPy doğrulayıcı `not_equivalent` derse konabilir; LLM matematiksel doğruluğa karar veremez (I1). Test cevapları da doğrulanmış anahtarla puanlanır.
-  5. **Öğrenci modeli güncellenir.** Her test cevabı ve kontrol bir kanıt olur; konu hakimiyeti Bayesian Knowledge Tracing ile güncellenir, hatanın olası nedenleri hipotez olarak tutulur ve sonraki kanıtlarla doğrulanır ya da elenir. "Konular" paneli bunu kanıtlarıyla gösterir; "ne çalışmalıyım?" sorusu buna dayanır.
+  1. **Olay alınır:** öğrencinin sorusu ya da davranış olayı (sayfada takılma, el yazısı bloğunu bitirme, test cevabı), görünen sayfalar ve ekran görüntüsüyle.
+  2. **Kapı karar verir (System 1):** kurallar + Jev → sessiz kal / tuvalde teklif / hemen yardım. Karar gerekçesiyle günlüğe yazılır.
+  3. **Tutor araçlarla çalışır (System 2):** belge haritasına bakar, doğru sayfaya gider, metni ya da şekli işaretler, çözümü kontrol eder, test üretir. Komutlar SSE ile canlı akar.
+  4. **Sonuç doğrulanır:** kırmızı işaret yalnızca SymPy "yanlış" derse; değişmez katmanı her araç çağrısını denetler.
+  5. **Öğrenci modeli güncellenir:** test ve kontrol sonuçları kanıt olur (BKT, hata hipotezleri).
+  6. **Metis kendini değerlendirir:** tur sonrası yansıtma, bu öğrencide neyin işe yaradığını kanıtıyla not eder; sonraki turlar buna göre şekillenir.
 
-```
- Öğrenci (Excalidraw tuvali, PDF sayfaları, el yazısı)
-   │  soru / davranış olayı + görünen sayfalar + ekran görüntüsü
-   ▼
- FastAPI ──► Tetikleyici kapı (kurallar, bekleme, Jev) ──► Karar günlüğü
-   │                    │ step_in / teklif kabul
-   ▼                    ▼
- Tutor: Claude araç döngüsü ──► Araçlar: belge · tuval · kontrol · test · öğrenci modeli
-   │        ▲                        │
-   │        └── Değişmezler (I1–I6), komut doğrulayıcı, tur bütçesi
-   ▼                                 ▼
- SSE akışı (metin + tuval komutları)   SymPy doğrulayıcı · PostgreSQL (geçmiş, kararlar, BKT)
-   │
-   ▼
- Tuvalde çizim + sorma kutusu + test kartları + Neden? / Konular panelleri
+```mermaid
+flowchart TB
+  S["Öğrenci · tuval<br/>soru · el yazısı · bekleme · test cevabı"]
+  subgraph SYS1["System 1 · ne zaman yardım? (~130 ms)"]
+    G["Tetikleyici kapı<br/>kurallar → Jev → yedek kurallar → I4"]
+  end
+  subgraph SYS2["System 2 · nasıl yardım? (Tutor araç döngüsü)"]
+    P["Algı<br/>ekran görüntüsü · görünen sayfalar · şekiller<br/>belge haritası · öğrenci modeli · öğretim notları<br/>PDF içeriği veri olarak (I6)"]
+    T["Claude<br/>aracı seçer → sonucu görür → devam eder<br/>tur bütçesi: 12 araç, 45 sn (I5)"]
+    X["Araçlar<br/>belge · kontrol · test · öğrenci modeli"]
+    C["Tuval araçları<br/>vurgula · işaretle · yaz · git · sil"]
+    I["Değişmez katmanı<br/>I1 · komut doğrulayıcı · 25 eleman"]
+    P --> T
+    T -->|araç çağrısı| X
+    T -->|araç çağrısı| C
+    C --> I
+    I -->|ret + nedeni| T
+    X -->|sonuç| T
+  end
+  S -->|olay + bağlam| G
+  S -->|soru| T
+  G -->|stay_silent| L[("Karar günlüğü<br/>Neden? paneli")]
+  G -->|offer_help_softly| O["Tuvalde teklif"]
+  G -->|step_in_now · teklif kabulü · test sonucu| T
+  X --> V["SymPy doğrulayıcı"]
+  I -->|"SSE: tuval komutları"| S
+  T -->|"SSE: metin"| S
+  T --> L
+  T -. tur sonrası .-> R["Yansıtma (Hermes tarzı)<br/>kanıtlı öğretim notları"]
+  R -->|Öğrendim| L
+  R -. sonraki tur .-> P
 ```
 
-**Güvenlik değişmezleri (kodda zorunlu):** I1 kırmızı işaret yalnızca doğrulayıcı derse · I2 hazır cevap yok, ipucu basamakları (konum → kavram → sonraki adım) · I3 öğrenci modeline kanıtsız yazma yok · I4 en fazla 60 sn'de 1 istenmemiş teklif, reddedilirse süre ikiye katlanır · I5 tur başına ≤ 12 araç çağrısı, 45 sn, 25 tuval elemanı · I6 PDF metni güvenilmeyen veri: içindeki talimatlar uygulanmaz.
+### Harness: beş bileşen
+
+| Bileşen | Ne yapar | Kod |
+|---|---|---|
+| **Algı (bağlam)** | *Odak + çevresel görüş.* Tam metin yalnızca ekrandaki sayfalardan gelir. Belgenin geri kalanı, her sayfa için tek satırlık bir **belge haritasıyla** (başlıklar, terimler, şekiller) konuşmanın başında bir kez verilir ve cache'te kalır; ajan gerekeni kendisi okur ya da arar (benzerlik skoruna dayalı RAG değil, ajanın kendi kararı). Ekran görüntüsü, PDF'teki **şekiller** (id, konum, altyazı), tuval durumu, öğrenci modeli ve öğretim notları da her turun bağlamındadır. PDF içeriği her zaman `<document>` etiketinde, veri olarak gider (I6). | `prompts.py`, `doc_map.py`, `figures.py` |
+| **Karar (System 1)** | Her olayda ucuz kurallar, sonra Jev: üç sorunun (müdahale, yardım türü, öğrenci takıldı mı) olasılıkları ve güven değeri. 1,5 sn'de cevap yoksa ya da güven düşükse kurallar karar verir. Teklif sıklığı I4 ile sınırlı. | `trigger.py` |
+| **Eylem (System 2)** | Messages API üzerinde kendi araç döngümüz: akışlı (streaming) yanıt, yalnızca eklenen geçmiş ve prompt caching. Model her turda hangi aracı hangi sırayla çağıracağını seçer; hatalı bir araç çağrısında hatayı okuyup düzeltir. | `tutor.py`, `turns.py` |
+| **Değişmez katmanı** | Araçları saran decorator'lar. Model asla ham koordinat vermez: hedefi adlandırır (metin, eleman id'si, kontrol edilmiş satır, şekil), konumu kod hesaplar. Tuval araçlarını sarar: kırmızı işaret yalnızca doğrulayıcı onaylarsa (I1), koordinatlar belgenin içinde, tur başına en fazla 25 eleman. Araç sayısı ve süre bütçesi (I5) döngünün kendisinde. İhlal reddedilir ve nedeni modele bildirilir. | `invariants.py`, `geometry.py` |
+| **Hafıza ve öğrenme** | Konuşma, karar günlüğü ve kontrol sonuçları Postgres'te. Öğrenci modeli kanıtla güncellenir (BKT, hata hipotezleri, I3). Her turdan sonra arka planda bir **yansıtma** çalışır ve bu öğrenci için neyin işe yaradığını kanıtıyla not eder; notlar öğrenciye aittir, yeni belgelere de taşınır. | `learning.py`, `reflection.py` |
+
+Her tur karar günlüğüne çağrılan araçlar, token, maliyet ve kullanılan öğretim notlarıyla yazılır; arayüzde **Neden?** paneli bunu gösterir.
+
+### Tasarım kararları
+
+- **Sabit bir zincir değil.** Model her turda kendi planını kurar: aynı soru farklı bağlamlarda farklı araç yollarıyla çözülür. Sabit adımlar yalnızca güvenilirliğin esneklikten önemli olduğu yerlerde var: `check_handwritten_work`'ün içi (böl → kırp → oku → doğrula) ve tetikleyici kapı.
+- **Öner / doğrula.** LLM okur ve önerir, karar deterministik kodundur: el yazısı satırını model okur, hatanın yerini SymPy bulur; test cevap anahtarları da doğrulayıcıdan geçer.
+- **Framework yok.** Değişmez katmanının model ile tuval arasında, bizim kodumuzda durması gerektiği için döngü kendi yazdığımız ince bir katman.
+- **Zarif bozulma.** Jev yavaşsa kurallar, harita ya da şekiller okunamazsa tur yine çalışır; LLM anahtarı yoksa açık bir hata gösterilir, sahte cevap verilmez.
+
+### Ajanlar ve model bileşenleri
+
+Öğrenciyle **tek bir ajan** konuşur. Diğer model bileşenleri ajan değildir: her biri tek bir işi yapan, tek çağrılık yardımcılardır. Böylece öğrenci çelişen iki ses duymaz ve her kararın sahibi bellidir.
+
+| Bileşen | Tür | Model | Görevi |
+|---|---|---|---|
+| **Tutor** | Ajan (araç döngüsü) | Claude Sonnet 5.5 | Öğretir: hangi aracı hangi sırayla çağıracağına her turda kendisi karar verir |
+| **Tetikleyici kapı** | Yönlendirici (router) | Jev + kurallar | Her olayda "ne zaman, ne tür yardım?" kararını ~130 ms'de verir |
+| **Görsel okuyucu** | Tek çağrı, araç içinde | Claude | El yazısı satırlarını metne çevirir (`check_handwritten_work` içinde) |
+| **Doğrulayıcı** | Deterministik | SymPy (LLM değil) | Adımlar arası eşdeğerliği kontrol eder; kırmızı işaretin tek dayanağı |
+| **Test notlayıcı** | Tek çağrı | Claude | Kısa cevaplı soruları anahtara göre notlar (çoktan seçmeli ve hesaplamalı sorular kodla) |
+| **Yansıtıcı** | Arka plan, tur sonrası | Claude Haiku 5.5 | Bu öğrencide neyin işe yaradığını kanıtıyla öğretim notuna çevirir |
+
+### Kullanılan tasarım desenleri
+
+**Ajan düzeyinde:**
+
+| Desen | Metis'te nerede |
+|---|---|
+| **Çift süreç (System 1 / System 2)** | Hızlı, ucuz karar modeli (Jev) ve yavaş, derin düşünen ajan (Tutor) |
+| **Yönlendirici iş akışı + otonom ajan** | Kapı sabit bir iş akışı (öngörülebilir olmalı), Tutor serbest bir ajan (esnek olmalı) |
+| **Ajan döngüsü (ReAct)** | Tutor: düşün → araç çağır → sonucu gör → devam et |
+| **Öner / doğrula** | Model okur ve önerir, doğrulayıcı karar verir; test anahtarları da doğrulanır |
+| **Değerlendirici geri bildirimi** | Kural ihlali reddedilir, nedeni modele döner, model kendini düzeltir |
+| **Yansıtma (reflection) ve kalıcı hafıza** | Tur sonrası öz değerlendirme, öğrenciye ait kanıtlı notlar |
+| **Odak + çevresel görüş (bağlam mühendisliği)** | Görünen sayfalar tam, belgenin geri kalanı haritada; ajan gerekeni kendisi çeker |
+
+**Kod düzeyinde:**
+
+| Desen | Metis'te nerede |
+|---|---|
+| **Decorator** | `GuardedTool`: I1, I5 ve komut doğrulayıcı araçları sarar; araçlar kural bilmez |
+| **Command** | Araçlar tuvali değiştirmez, `UICommand` üretir; frontend uygular |
+| **Publish / subscribe** | `StreamHub`: tur olayları SSE ile o belgeyi açık tutan her sekmeye gider |
+| **Ports & adapters (Strategy)** | LLM (Anthropic / OpenRouter / test), belge kaynağı (DB / stub), karar verici (Jev / kurallar) |
+| **Null Object** | `MockTutor`, `UnavailableTutor`: gerçek Tutor'la aynı arayüz, LLM yok |
+| **Anahtar başına kilit** | Belge başına tek tur; sohbetler sıraya girer, proaktif olaylar meşgulken düşer |
+| **Append-only log** | Konuşma geçmişi ve karar günlüğü yalnızca eklenerek büyür (prompt cache bozulmaz) |
+| **Tek doğruluk kaynağı** | Tuvalde ne olduğunu `elements_summary` söyler, konuşma geçmişi değil |
+
+### Bütün belgeye dikkat
+
+Model ekrandaki sayfalara odaklanır ama **bütün belgenin haritası** elindedir: her sayfa için başlıklar, öne çıkan terimler ve şekiller, tek satırda. Harita LLM kullanmadan, sayfa metninden çıkarılır; konuşmanın başında bir kez verilir ve cache'te kalır, yani her soruda neredeyse bedavadır. Böylece 1. sayfadayken sorulan bir soruda Metis cevabın 8. sayfada olduğunu bilir, oraya gider ve ilgili cümleyi vurgular. Bütün PDF'i bağlama doldurmadığımız için 50 sayfalık belgede de hızlı ve ucuzdur.
+
+- 10 sayfalık belge, başka sayfalar hakkında 5 soru: doğru sayfa **5/5**; aynı sonuca araç çağrısı **26 → 13**.
+- "Bu notlar neyi kapsıyor?" sorusu sayfaları tek tek okuyarak 10 çağrı yerine haritadan **0–1 çağrıyla** cevaplanır.
+
+### Öğrenciye göre öğretim (pedagojik hafıza)
+
+Hermes Agent'ın kendini geliştirme fikrinden esinlendik. Öğrenci "çok uzun, kayboldum" deyip kısa bir anlatımdan sonra "şimdi anladım" dediğinde Metis bunu bir derse çevirir ("bu öğrenciye kısa, maddeli anlat"), kanıtını (öğrencinin mesajı) ekler ve panelde **Öğrendim** olarak gösterir. Notlar en fazla 5 tanedir; yeni kanıt geldikçe güncellenir ya da silinir, talimat gibi duran notlar reddedilir. Model eğitilmez: notlar her turun bağlamına girer (context steering).
+
+- Ölçüm (taze geçmiş, 3 konu × 2): somut örnekle başlama oranı notsuz **0/6**, notlu **5/6**.
+- Canlı sunucuda, belgeler arası: kısa anlatımı öğrenen öğrenciye yeni bir belgede aynı soru **44 kelime**, öğrenmemiş öğrenciye **85 kelime**.
 
 **Ölçülen sonuçlar** (`cd backend && uv run python -m eval.run --update-readme` bu tabloyu yeniler):
 
@@ -64,7 +153,11 @@ Metis tek bir prompt'tan metin döndürmez. Üç ayrı karar katmanı var: **ne 
 | Hint quality | – | skipped: hook generate_hint missing (B) |
 <!-- EVAL:END -->
 
-Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru sayfa 5/5, araç çağrısı 26 → 13; "bu not neyi kapsıyor?" sorusu 10 çağrı yerine 1 çağrıyla cevaplanıyor.
+Tablo dışı ölçümler (bağlantılar eklendikten sonra, Claude Haiku 5.5 ile):
+
+- **Tetikleyici kapı** (20 senaryo): Jev + kurallar etiketlerle **%95** uyumlu; karar süresi p50 **131 ms** (aynı kararı Tutor'a sormak 1553 ms).
+- **El yazısı kontrolü** (27 sentetik çözüm görseli): ilk hatanın yeri **%100** doğru, yanlış kırmızı işaret **%0**.
+
 
 ## Arayüz
 
@@ -85,7 +178,7 @@ Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru s
 
 ## Kurulum ve Çalıştırma (Lokal)
 
-1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY`; Jev için `JEV_API_KEY`).
+1. `.env.example` dosyasını `.env` olarak kopyalayıp gerekli anahtarları girin (`ANTHROPIC_API_KEY` ya da `OPENROUTER_API_KEY`). Jev ayrı bir anahtar istemez, `OPENROUTER_API_KEY` ile çalışır; `JEV_ENABLED=0` yalnızca kuralları kullanır.
 2. Tümü Docker ile:
    - `docker compose up --build` → http://localhost
 3. Ya da geliştirme modunda (Postgres ayrıca çalışıyor olmalı):
@@ -113,12 +206,23 @@ Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru s
 
 ## Bilinen Kısıtlar (varsa)
 
-- **Şekiller:** Metis PDF'teki resim ve grafikleri bulup gösterebilir, ama işaret kaba: şeklin tamamı ya da dokuzda biri (3×3 ızgara). Devre şeması gibi yeni şemaları kendisi çizemez.
+- **Şekiller:** Metis PDF'teki resim ve grafikleri bulup gösterebilir, ama işaret kaba: şeklin tamamı ya da dokuzda biri (3×3 ızgara); asıl noktayı yanına yazdığı notla söyler. Devre şeması gibi yeni şemaları kendisi çizemez; taranmış sayfalarda şekiller bulunamayabilir.
 - **Test kartları** tarayıcıda (localStorage) saklanır: başka bir cihazdan açınca görünmez. Öğrenci modeli ve sohbet geçmişi ise sunucuda.
-- **Eval:** Doğrulayıcı ölçümleri tam; check-my-work, tetikleyici ve ipucu kalitesi setleri hazır ama son çalıştırmada model bağlantıları (hooks) eksik olduğu için atlandı.
+- **Eval:** Yukarıdaki tablo, model bağlantıları (hooks) eklenmeden önceki bir çalıştırmadan; bu yüzden check-my-work, tetikleyici ve ipucu satırları "atlandı" görünüyor. Bağlantılar artık var; bu setlerin ayrı ölçümleri tablonun altında. İpucu kalitesi seti hakem olarak doğrudan Anthropic API anahtarı ister.
 - **Tuvaldeki matematik** düz metin olarak yazılır (√, ², ≠ gibi semboller destekli); kesir ve matris gibi LaTeX yapıları yalnızca sorma kutusunda görüntülenir.
 - **Matematik kontrolü** cebirsel adımlar içindir; türev/integral gösterimi okunur ama "doğrulanamadı" (turuncu) olarak işaretlenir, asla kırmızı değil.
 - En iyi deneyim masaüstü ya da kalemli tablette; arayüz şimdilik yalnızca Türkçe.
 - PDF en fazla 20 MB ve 50 sayfa.
 - Sesli soru tarayıcının konuşma tanımasını kullanır (Chrome/Edge'de Türkçe en iyi sonuç).
 - Model çıktısı deterministik değildir; invariant'lar davranışı sınırlar ama her turda aynı çizimi garanti etmez.
+
+## Gelecek Çalışmalar
+
+Metis bir hackathon MVP'si: yukarıdaki kısıtların çoğu bilinçli kapsam kararları ve sıradaki adımlar belli:
+
+- **Daha büyük ve gerçek veriyle eval:** gerçek öğrenci el yazısı, daha fazla tetikleyici senaryosu ve öğrenci başına öğretimin uzun dönemli etkisi.
+- **Şekillerle daha ince etkileşim:** şeklin içinde nokta atışı işaretleme, taranmış sayfalar için OCR ve Metis'in kendi şemalarını çizmesi.
+- **Daha kapsamlı matematik kontrolü:** türev, integral ve limit adımlarının da sembolik doğrulanması.
+- **Aralıklı tekrar:** öğrenci modeline dayanarak doğru zamanda tekrar soruları.
+- **Hız:** ilk cevabın daha erken akması ve sık kullanılan araç adımlarının birleştirilmesi.
+- **Her yerde aynı deneyim:** test kartlarının sunucuda tutulması, mobil arayüz ve başka diller.
