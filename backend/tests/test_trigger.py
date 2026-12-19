@@ -133,3 +133,53 @@ async def test_busy_document_drops_event():
     turns.is_busy = lambda doc_id: True
     await gate.handle(block(3))
     assert decisions.entries(DOC)[-1].chosen == "dropped_busy" and tutor.turns == []
+
+
+# ---------------------------------------------------------------- Jev (fake transport)
+
+import asyncio  # noqa: E402
+
+import httpx  # noqa: E402
+
+from app.agent.trigger import JevDecider  # noqa: E402
+
+
+def jev(intervention, conf, help_kind="explain_current_passage", delay=0.0, status=200):
+    async def handler(request):
+        body = json.loads(request.content)
+        assert body["model"] == "typesafe/jev-1.16" and set(body["questions"]) == {"intervention", "help_kind", "student_seems_stuck"}
+        await asyncio.sleep(delay)
+        probs = {k: (0.9 if k == intervention else 0.05) for k in ("stay_silent", "offer_help_softly", "step_in_now")}
+        return httpx.Response(status, json={"answers": {
+            "intervention": {"type": "choice", "choice": intervention, "probabilities": probs, "confidence": conf},
+            "help_kind": {"type": "choice", "choice": help_kind, "probabilities": {help_kind: 0.9}, "confidence": 0.9},
+            "student_seems_stuck": {"type": "score", "score": 0.5, "confidence": 0.5}}})
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return JevDecider("k", "typesafe/jev-1.16", "https://openrouter.ai/api", timeout=0.2, client=client)
+
+
+def st(ev, **kw):
+    return {"event": ev, "time_on_page_s": ev.get("seconds"), "last_quiz": None, "weak_topics": [],
+            "seconds_since_last_offer": None, **kw}
+
+
+DWELL_300 = {"type": "page_dwell", "page": 1, "seconds": 300}
+
+
+async def test_jev_confident_decision_is_used():
+    d = await jev("offer_help_softly", 0.8)(st(DWELL_300))
+    assert (d.source, d.intervention, d.confidence) == ("jev", "offer_help_softly", 0.8)
+    assert d.detail["jev_intervention"]["offer_help_softly"] == 0.9
+
+
+async def test_jev_unsure_slow_or_failing_falls_back_to_rules():
+    for decider in (jev("stay_silent", 0.3), jev("stay_silent", 0.9, delay=0.5), jev("stay_silent", 0.9, status=500)):
+        d = await decider(st(DWELL_300))
+        assert d.source == "rules" and d.intervention == "offer_help_softly"  # the rules' answer for 300 s
+
+
+async def test_jev_cannot_skip_i4_or_step_in_on_dwell():
+    d = await jev("offer_help_softly", 0.95)(st(DWELL_300, seconds_since_last_offer=10))
+    assert d.intervention == "stay_silent" and "I4" in d.rationale  # precheck runs before Jev
+    d = await jev("step_in_now", 0.95)(st(DWELL_300))
+    assert d.intervention == "offer_help_softly"  # step_in only after handwriting or a quiz answer

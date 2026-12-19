@@ -15,6 +15,7 @@ from app.agent.prompts import SYSTEM_PROMPT
 from app.agent.vision import Vision
 
 _vision: Vision | None = None
+_decide = None
 
 
 def _v() -> Vision:
@@ -56,10 +57,13 @@ async def generate_hint(sample: dict, verify_result: dict) -> str:
 
 async def trigger_decision(state: dict) -> dict:
     """The trigger gate's decision on one scenario state: the same function the live gate runs."""
-    from app.agent.trigger import decide_by_rules
+    global _decide
+    from app.agent.trigger import default_decider
 
+    if _decide is None:
+        _decide = default_decider()  # Jev with the rules as fallback, as live (JEV_ENABLED=0: rules only)
     started = time.perf_counter()
-    d = decide_by_rules(state)
+    d = await _decide(state)
     return {"intervention": d.intervention, "help_kind": d.help_kind,
             "latency_ms": (time.perf_counter() - started) * 1000, "source": d.source}
 

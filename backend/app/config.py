@@ -8,7 +8,9 @@ class Settings(BaseSettings):
     # Used only when ANTHROPIC_API_KEY is empty: same Messages API format via OpenRouter.
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api"
-    jev_api_key: str = ""
+    jev_api_key: str = ""  # unused: Jev runs through OpenRouter's decisions endpoint with OPENROUTER_API_KEY
+    jev_model: str = "typesafe/jev-1.16"
+    jev_enabled: bool = True  # False: the gate uses rules only (eval comparison, or if Jev misbehaves)
     database_url: str = "postgresql+psycopg://metis:metis@localhost:5432/metis"
     data_dir: str = "./data"
     model: str = "claude-opus-5-5"  # on OpenRouter: anthropic/claude-opus-5.5, anthropic/claude-haiku-5.5
