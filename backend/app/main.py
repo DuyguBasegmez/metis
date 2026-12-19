@@ -32,6 +32,7 @@ async def lifespan(_: FastAPI):
             "ALTER TABLE documents ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES users(id) ON DELETE CASCADE"
         ))
         await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_documents_owner_id ON documents (owner_id)"))
+        await conn.execute(text("ALTER TABLE documents ADD COLUMN IF NOT EXISTS guard jsonb"))
     await verifier.warm_up()
     yield
     await verifier.shutdown()

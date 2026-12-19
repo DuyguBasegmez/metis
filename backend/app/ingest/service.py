@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import shutil
 import sys
@@ -17,10 +18,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.contracts import Document, DocumentSummary, Page, Rect
+from app.ingest.guard import redact_label
 from app.ingest.tables import DocumentRow, PageRow
 
+log = logging.getLogger(__name__)
+
 MAX_BYTES = 20 * 1024 * 1024
-MAX_PAGES = 40
+MAX_PAGES = 50
 PAGE_GAP = 60.0
 RENDER_TIMEOUT_S = 90.0
 
@@ -59,12 +63,19 @@ def check_pdf_bytes(data: bytes, content_type: str | None) -> None:
         raise IngestError(400, "File is not a PDF")
 
 
-async def _render(src: Path, pages_dir: Path) -> dict:
+def _worker_env() -> dict[str, str]:
+    """The parser handles untrusted bytes: give it no API keys, no DATABASE_URL, nothing to steal."""
+    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8", "HOME": "/tmp",
+            "PYTHONDONTWRITEBYTECODE": "1"}
+
+
+async def _render(src: Path, pages_dir: Path, clean: Path) -> dict:
     proc = await asyncio.create_subprocess_exec(
-        sys.executable, "-m", "app.ingest.worker", str(src), str(pages_dir), str(MAX_PAGES),
+        sys.executable, "-m", "app.ingest.worker", str(src), str(pages_dir), str(MAX_PAGES), str(clean),
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         cwd=str(Path(__file__).resolve().parents[2]),
+        env=_worker_env(),
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), RENDER_TIMEOUT_S)
@@ -88,18 +99,31 @@ async def ingest_pdf(
     try:
         src = base / "source.pdf"
         src.write_bytes(data)
-        result = await _render(src, base / "pages")
+        clean = base / "clean.pdf"
+        result = await _render(src, base / "pages", clean)
         if result.get("error") == "too_many_pages":
             raise IngestError(413, f"PDF has {result.get('page_count')} pages; the limit is {MAX_PAGES}")
+        if result.get("error") == "page_too_large":
+            raise IngestError(413, "PDF has a page that is too large")
         if "error" in result or not result.get("pages"):
             raise IngestError(422, "Could not read this PDF")
 
-        safe_name = os.path.basename(filename or "document.pdf")[:300] or "document.pdf"
+        # Keep only the sanitized copy (PII redacted, active content scrubbed); never the raw upload.
+        if clean.is_file():
+            clean.replace(src)
+        else:
+            src.unlink(missing_ok=True)
+        report = result.get("guard") or {}
+        log.info("ingest %s guard=%s", doc_id, json.dumps(report, sort_keys=True))  # counts only, no content
+
+        safe_name = redact_label(os.path.basename(filename or "document.pdf"))[:300] or "document.pdf"
         title = (result.get("title") or "").strip() or Path(safe_name).stem or "Untitled"
         pages = result["pages"]
         ys = layout([p["height"] for p in pages])
 
-        doc = DocumentRow(id=doc_id, title=title[:300], filename=safe_name, page_count=len(pages), owner_id=owner_id)
+        doc = DocumentRow(
+            id=doc_id, title=title[:300], filename=safe_name, page_count=len(pages), owner_id=owner_id, guard=report
+        )
         session.add(doc)
         await session.flush()  # documents row must exist before pages (FK)
         for p, y in zip(pages, ys):

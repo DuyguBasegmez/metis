@@ -431,7 +431,7 @@ Files: PDFs + page PNGs (Docker volume)
 
 ## 8. Security (owner: C; command validation and I5–I6 by B)
 - API keys only on the server; the frontend never calls model APIs directly.
-- Upload: PDF MIME + magic-byte check, ≤ 20 MB, ≤ 40 pages, rendered in a worker with a timeout.
+- Upload: PDF MIME + magic-byte check, ≤ 20 MB, ≤ 50 pages, rendered in a worker with a timeout.
 - Rate limit per IP on `/chat` and `/events` (slowapi or Caddy).
 - Command validation (4.5) and invariants I5–I6.
 - Verifier sandbox (4.8).
@@ -486,7 +486,7 @@ LLM-as-judge is used only for hint quality. Correctness and diagnosis are measur
 | Risk | Mitigation |
 |---|---|
 | Coordinate mapping (PDF points → canvas) is off | One shared conversion function, tested at 12:00 with a single highlight |
-| Large PDFs slow the canvas | Render at 2x, shown at 1x; cap at 40 pages |
+| Large PDFs slow the canvas | Render at 2x, shown at 1x; cap at 50 pages |
 | AI drawings overlap the page | Margin-placement helper: free column to the right of the page |
 | LLM latency | Stream text first, animate drawings as tool calls arrive; the trigger gate keeps proactive decisions sub-second |
 | Vision misreads handwriting → Verifier checks the wrong thing | Show "I read: …" and let the user correct; unparsed → orange, never red |

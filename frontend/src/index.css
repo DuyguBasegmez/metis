@@ -125,6 +125,16 @@ button {
   outline: 2px solid #9b93f0;
 }
 
+.canvas-action:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.canvas-action.error {
+  border-color: #e5484d;
+  color: #c62a2f;
+}
+
 .canvas-action kbd {
   font-family: ui-monospace, monospace;
   font-size: 11px;

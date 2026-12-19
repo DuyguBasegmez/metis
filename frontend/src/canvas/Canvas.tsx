@@ -2,17 +2,18 @@ import { Excalidraw } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types'
 import type { AppState } from '@excalidraw/excalidraw/types'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { openAskBox } from '../ask/openAskBox'
 import { useThreads } from '../ask/threads'
+import { useAuth } from '../auth/session'
 import { EXCALIDRAW_LANG } from '../i18n'
 import { IS_MOCK } from '../config'
 import { onCanvasChange } from '../proactive/watchers'
 import { useMetis } from '../store'
 import { useCamera } from './camera'
 import { getExcalidrawApi, setExcalidrawApi } from './excalidrawApi'
-import { scheduleSave } from './scene'
+import { flushSave, scheduleSave } from './scene'
 import { getElementsSummary, getSelectedIds, getViewportRect, getVisiblePages } from './viewport'
 
 const VIEWPORT_INFO_THROTTLE_MS = 300
@@ -55,7 +56,38 @@ function TopRightButtons() {
         {t('decisions.button')}
         {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
       </button>
+      {!IS_MOCK && <SignOutButton />}
     </div>
+  )
+}
+
+/** Saves the board first (after logout every save is a 401), then ends the session. */
+function SignOutButton() {
+  const { t } = useTranslation()
+  const email = useAuth((s) => s.user?.email)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  return (
+    <button
+      className={`canvas-action${failed ? ' error' : ''}`}
+      disabled={busy}
+      title={failed ? t('auth.errors.signout_failed') : t('app.signout_button_title', { email: email ?? '' })}
+      onClick={async () => {
+        setBusy(true)
+        setFailed(false)
+        try {
+          await flushSave()
+        } catch (e) {
+          console.warn('[metis] scene not saved before sign out', (e as Error).message)
+        }
+        if (!(await useAuth.getState().signOut())) {
+          setBusy(false)
+          setFailed(true)
+        }
+      }}
+    >
+      {failed ? t('app.signout_failed_short') : t('auth.signout')}
+    </button>
   )
 }
 
@@ -102,7 +134,7 @@ export function Canvas() {
         onPointerUpdate={({ pointer }) => useCamera.getState().setPointer({ x: pointer.x, y: pointer.y })}
         renderTopRightUI={() => <TopRightButtons />}
         langCode={EXCALIDRAW_LANG[i18n.language] ?? 'en'}
-        initialData={{ appState: { viewBackgroundColor: '#f4f3ef' } }}
+        initialData={{ appState: { viewBackgroundColor: '#f4f3ef', currentItemStrokeWidth: 1 } }}
       />
     </div>
   )

@@ -29,6 +29,8 @@ class DocumentRow(Base):
     owner_id: Mapped[str | None] = mapped_column(
         Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
+    # What the upload guard found and did (app/ingest/guard.py GuardReport): counts and kinds, no content.
+    guard: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
 class PageRow(Base):
