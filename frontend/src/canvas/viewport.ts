@@ -43,7 +43,11 @@ export function getSelectedIds(appState: AppState): string[] {
     .map(([id]) => id)
 }
 
-/** Simplified elements in or near the viewport, for the agent (pages left out, freedraw as bbox only). */
+/**
+ * Simplified elements for the agent (pages left out, freedraw as bbox only): user elements in
+ * or near the viewport, plus EVERY AI element, so the backend can erase its own drawings and
+ * place new margin notes without overlapping old ones that are off-screen.
+ */
 export function getElementsSummary(elements: readonly ExcalidrawElement[], viewport: Rect): ElementSummary[] {
   const area: Rect = {
     x: viewport.x - NEARBY_MARGIN,
@@ -55,7 +59,7 @@ export function getElementsSummary(elements: readonly ExcalidrawElement[], viewp
   for (const el of elements) {
     if (el.isDeleted || isPageElement(el)) continue
     const bbox = roundRect(rectFromBounds(getCommonBounds([el]) as Bounds))
-    if (!intersects(area, bbox)) continue
+    if (authorOf(el) === 'user' && !intersects(area, bbox)) continue
     const summary: ElementSummary = { id: el.id, type: el.type, author: authorOf(el), bbox }
     if (el.type === 'text' && el.text) summary.text = el.text
     out.push(summary)

@@ -1,38 +1,203 @@
-import type { ChatRequest, TurnAccepted } from '../contracts'
+import type { ChatRequest, Rect, TurnAccepted, UICommand } from '../contracts'
+import { wrapText } from '../commands/geometry'
+import { NOTE_WRAP_CHARS } from '../commands/style'
+import { useMetis } from '../store'
 import { dispatch } from './dispatcher'
 
 // Stands in for B's agent in ?mock mode: accepts a chat like POST /api/chat and plays a
-// scripted turn on the "stream". Replies are canned; they only exercise the UI.
+// scripted turn on the "stream". Replies are canned; they exercise the UI and the command
+// player with real word positions from public/mock/words.json.
+//
+// Try asking (anywhere):
+//   "özdeğer nedir?"   pan, highlight the definition, circle a word + margin note + arrow
+//   "kontrol et"       circle your attached marks as a mistake, underline as unverified
+//   "şema çiz"         a concept map (mermaid) next to page 1
+//   "temizle"          erase everything the mock AI drew
+//   anything else      text only
+
+type Word = { page: number; text: string; rect: Rect }
 
 let turnCounter = 0
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+let wordsCache: Promise<Word[]> | null = null
+const drawnIds: string[] = []
 
-function cannedAnswer(req: ChatRequest): string {
-  const q = req.message.toLocaleLowerCase('tr-TR')
-  if (q.includes('özdeğer') || q.includes('ozdeger')) {
-    return (
-      'Özdeğer, bir vektörün A dönüşümü altında ne kadar uzadığını ya da kısaldığını gösterir [[p:1]]. ' +
-      'Örnek 1\'de karakteristik denklem λ^2 − 4λ + 3 = 0 çıkıyor, yani özdeğerler 1 ve 3. ' +
-      'İstersen Soru 2 ile aynı yöntemi deneyelim [[p:2]].'
-    )
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const aiId = () => {
+  const id = `ai-${Math.random().toString(16).slice(2, 10).padEnd(8, '0')}`
+  drawnIds.push(id)
+  return id
+}
+const cmdId = () => `c-${Math.random().toString(36).slice(2, 8)}`
+const words = () => (wordsCache ??= fetch('/mock/words.json').then((r) => r.json() as Promise<Word[]>))
+
+/** Rects of a phrase on a page, merged into one rect per text line. */
+async function findPhrase(page: number, phrase: string): Promise<Rect[]> {
+  const all = (await words()).filter((w) => w.page === page)
+  const tokens = phrase.split(/\s+/)
+  for (let i = 0; i + tokens.length <= all.length; i++) {
+    if (tokens.every((t, k) => all[i + k].text === t)) {
+      const lines: Rect[] = []
+      for (const w of all.slice(i, i + tokens.length)) {
+        const line = lines.find((l) => Math.abs(l.y - w.rect.y) < 3)
+        if (line) {
+          const right = Math.max(line.x + line.width, w.rect.x + w.rect.width)
+          line.x = Math.min(line.x, w.rect.x)
+          line.width = right - line.x
+          line.height = Math.max(line.height, w.rect.height)
+        } else lines.push({ ...w.rect })
+      }
+      return lines
+    }
   }
+  console.warn('[mock] phrase not found', phrase)
+  return []
+}
+
+function marginX(page: number): number {
+  const p = useMetis.getState().document?.pages.find((x) => x.n === page)
+  return (p?.canvas_x ?? 0) + (p?.width ?? 595) + 40
+}
+
+function union(rects: Rect[]): Rect {
+  const x1 = Math.min(...rects.map((r) => r.x))
+  const y1 = Math.min(...rects.map((r) => r.y))
+  const x2 = Math.max(...rects.map((r) => r.x + r.width))
+  const y2 = Math.max(...rects.map((r) => r.y + r.height))
+  return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
+}
+
+type Script = { tool: [string, string]; commands: UICommand[]; text: string }
+
+async function eigenvalueScript(): Promise<Script> {
+  const def = [
+    ...(await findPhrase(1, 'A v = λ v eşitliği sağlanıyorsa, λ sayısına A matrisinin bir özdeğeri,')),
+    ...(await findPhrase(1, 'v vektörüne de λ özdeğerine karşılık gelen özvektör denir.')),
+  ]
+  const [word] = await findPhrase(1, 'özdeğeri,')
+  const commands: UICommand[] = [
+    { command_id: cmdId(), cmd: 'pan_to', rect: { x: -20, y: 40, width: 1120, height: 520 } },
+    { command_id: cmdId(), cmd: 'highlight', ids: def.map(() => aiId()), rects: def, color: 'hl_yellow' },
+  ]
+  if (word) {
+    commands.push({
+      command_id: cmdId(),
+      cmd: 'annotate',
+      kind: 'circle',
+      target: word,
+      severity: 'note',
+      mark_id: aiId(),
+      note: { id: aiId(), text: wrapText('λ: vektörün ne kadar uzadığı ya da kısaldığı', NOTE_WRAP_CHARS), at: { x: marginX(1), y: word.y - 40 } },
+      arrow_id: aiId(),
+    })
+  }
+  return {
+    tool: ['search_document', "'özdeğer' aranıyor…"],
+    commands,
+    text:
+      'Özdeğer, bir vektörün A dönüşümü altında ne kadar uzadığını ya da kısaldığını gösterir [[p:1]]. ' +
+      'Tanımı sarıyla işaretledim. Örnek 1\'de karakteristik denklem $\\lambda^2 - 4\\lambda + 3 = 0$ çıkıyor, yani özdeğerler $\\lambda_1 = 1$ ve $\\lambda_2 = 3$. ' +
+      'İstersen Soru 2 ile aynı yöntemi deneyelim [[p:2]].',
+  }
+}
+
+async function checkScript(req: ChatRequest): Promise<Script> {
+  const attached = (req.elements_summary ?? []).filter((e) => req.selected_element_ids?.includes(e.id))
+  const commands: UICommand[] = []
+  if (attached.length) {
+    const box = union(attached.map((e) => e.bbox))
+    commands.push({
+      command_id: cmdId(),
+      cmd: 'annotate',
+      kind: 'circle',
+      target: box,
+      severity: 'mistake',
+      mark_id: aiId(),
+      note: { id: aiId(), text: wrapText('Burada işaret hatası var: −5x yerine +5x yazılmış.', NOTE_WRAP_CHARS), at: { x: box.x + box.width + 60, y: box.y - 10 } },
+      arrow_id: aiId(),
+    })
+  } else {
+    const [q1] = await findPhrase(2, 'x^2 − 5x + 6 = 0')
+    if (q1) {
+      commands.push({ command_id: cmdId(), cmd: 'pan_to', rect: { x: -20, y: q1.y - 150, width: 1120, height: 400 } })
+      commands.push({
+        command_id: cmdId(),
+        cmd: 'annotate',
+        kind: 'underline',
+        target: q1,
+        severity: 'unverified',
+        mark_id: aiId(),
+        note: { id: aiId(), text: wrapText('Çözümünü bu sorunun yanına yazıp seç, sonra tekrar sor.', NOTE_WRAP_CHARS), at: { x: marginX(2), y: q1.y - 20 } },
+        arrow_id: aiId(),
+      })
+    }
+  }
+  return {
+    tool: ['verify_steps', 'Adımlar kontrol ediliyor…'],
+    commands,
+    text: attached.length
+      ? 'Okuduğum: “x^2 + 5x + 6 = 0”. Doğrulayıcıya göre ilk satırda işaret hatası var; kırmızıyla işaretledim. Cevabı söylemeden önce: −5x\'in işaretine bir daha bak.'
+      : 'Kontrol edebilmem için çözümünü tuvale yazıp seçmen ya da yanına soru kutusu açman gerekiyor. Soru 1\'in altını çizdim [[p:2]].',
+  }
+}
+
+async function diagramScript(): Promise<Script> {
+  return {
+    tool: ['draw_diagram', 'Şema çiziliyor…'],
+    commands: [
+      { command_id: cmdId(), cmd: 'pan_to', rect: { x: 560, y: 0, width: 760, height: 900 } },
+      {
+        command_id: cmdId(),
+        cmd: 'draw_diagram',
+        id: aiId(),
+        at: { x: marginX(1), y: 300 },
+        mermaid:
+          'flowchart TD\n  A["A v = λ v"] --> B["(A − λI) v = 0"]\n  B --> C["det(A − λI) = 0"]\n  C --> D["Özdeğerler: λ1, λ2"]',
+      },
+    ],
+    text: 'Karakteristik denkleme giden yolu şema olarak sayfanın yanına çizdim [[p:1]].',
+  }
+}
+
+function eraseScript(): Script {
+  const ids = drawnIds.splice(0)
+  return {
+    tool: ['erase', 'Siliniyor…'],
+    commands: ids.length ? [{ command_id: cmdId(), cmd: 'erase', ids }] : [],
+    text: ids.length ? 'Çizdiklerimi sildim.' : 'Silinecek bir çizimim yok.',
+  }
+}
+
+function genericScript(req: ChatRequest): Script {
   const pages = req.visible_pages.length ? req.visible_pages.map((n) => `[[p:${n}]]`).join(' ') : 'yok'
-  return (
-    `Bu bir deneme yanıtı. Sorduğun: “${req.message}”. ` +
-    `Şu an görünen sayfalar: ${pages}. ` +
-    (req.selected_element_ids?.length ? `Seçili ${req.selected_element_ids.length} öğeyi de gördüm. ` : '') +
-    'Gerçek yanıtlar ajan hazır olduğunda gelecek.'
-  )
+  return {
+    tool: ['get_page_text', 'Sayfa okunuyor…'],
+    commands: [],
+    text:
+      `Bu bir deneme yanıtı. Sorduğun: “${req.message}”. Şu an görünen sayfalar: ${pages}. ` +
+      (req.selected_element_ids?.length ? `Seçili ${req.selected_element_ids.length} öğeyi de gördüm. ` : '') +
+      'Çizim denemek için “özdeğer nedir?”, “kontrol et”, “şema çiz” ya da “temizle” yaz.',
+  }
+}
+
+async function pickScript(req: ChatRequest): Promise<Script> {
+  const q = req.message.toLocaleLowerCase('tr-TR')
+  if (q.includes('temizle') || q.includes('sil')) return eraseScript()
+  if (q.includes('şema') || q.includes('diyagram')) return diagramScript()
+  if (q.includes('kontrol')) return checkScript(req)
+  if (q.includes('özdeğer') || q.includes('ozdeger')) return eigenvalueScript()
+  return genericScript(req)
 }
 
 async function playTurn(turn_id: string, req: ChatRequest) {
+  const script = await pickScript(req)
   await wait(250)
   dispatch('turn_start', { turn_id, cause: 'chat' })
-  dispatch('tool_status', { turn_id, tool: 'get_page_text', status: 'started', label: 'Sayfa okunuyor…' })
-  await wait(700)
-  dispatch('tool_status', { turn_id, tool: 'get_page_text', status: 'done', label: 'Sayfa okundu' })
-  const words = cannedAnswer(req).split(/(?<= )/)
-  for (const w of words) {
+  const [tool, label] = script.tool
+  dispatch('tool_status', { turn_id, tool, status: 'started', label })
+  await wait(600)
+  dispatch('tool_status', { turn_id, tool, status: 'done', label })
+  for (const command of script.commands) dispatch('ui', { turn_id, command })
+  for (const w of script.text.split(/(?<= )/)) {
     dispatch('text_delta', { turn_id, text: w })
     await wait(35)
   }

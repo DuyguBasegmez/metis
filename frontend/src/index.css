@@ -431,3 +431,8 @@ button {
   font-size: 12px;
   padding: 0;
 }
+
+.math-block {
+  overflow-x: auto;
+  margin: 4px 0;
+}

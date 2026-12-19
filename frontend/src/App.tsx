@@ -9,6 +9,7 @@ import { HistoryPanel } from './chat/HistoryPanel'
 import { DOC_ID, IS_MOCK, SHOW_DEBUG } from './config'
 import { DebugPanel } from './debug/DebugPanel'
 import { useMetis } from './store'
+import { startCommandPlayer } from './commands/player'
 import { connectStream } from './stream/connection'
 
 // React StrictMode runs effects twice in dev; the document must only be opened once.
@@ -36,6 +37,7 @@ export default function App() {
       .then(async (doc) => {
         await openDocument(doc)
         useThreads.getState().load(doc.id)
+        startCommandPlayer()
         connectStream(doc.id)
         setDocument(doc)
       })

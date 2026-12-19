@@ -54,5 +54,8 @@
     "last_saved": "Son kayıt: {{time}}",
     "never_saved": "Henüz kaydedilmedi",
     "last_request": "Son gönderilen istek"
+  },
+  "canvas": {
+    "unverified": "doğrulanmadı?"
   }
 }
