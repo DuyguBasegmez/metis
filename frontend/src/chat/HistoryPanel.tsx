@@ -25,7 +25,10 @@ export function HistoryPanel() {
           ×
         </button>
       </header>
-      {items.length === 0 && <p className="muted">{t('history.empty')}</p>}
+      {/* a box with no message yet renders nothing below, so it does not count */}
+      {!items.some((i) => i.kind === 'loose' || (threads[i.id]?.messages.length ?? 0) > 0) && (
+        <p className="muted">{t('history.empty')}</p>
+      )}
       <div className="history-list">
         {items.map((item) => {
           if (item.kind === 'thread') {

@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, signIn, signUp } from '../api/client'
+import { HeroScene } from './HeroScene'
 import { useAuth } from './session'
+import './landing.css'
 
 // A quick check before sending; the backend (app/auth/security.py) is the authority and says why
 // a password is refused (too common, contains the email, ...).
@@ -80,93 +82,123 @@ export function AuthScreen() {
 
   const signup = mode === 'signup'
   return (
-    <div className="auth">
-      <header className="picker-header">
-        <h1>{t('app.title')}</h1>
-        <p>{t('picker.tagline')}</p>
-      </header>
-
-      <form className="auth-card" onSubmit={submit} noValidate>
-        <div className="auth-tabs" role="tablist">
-          {(['signin', 'signup'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={mode === m}
-              className={mode === m ? 'active' : ''}
-              onClick={() => switchMode(m)}
-            >
-              {t(`auth.${m}.tab`)}
-            </button>
-          ))}
-        </div>
-
-        {expired && !error && <p className="muted">{t('auth.expired')}</p>}
-
-        <label>
-          {t('auth.email')}
-          <input
-            type="email"
-            name="email"
-            autoComplete="email"
-            inputMode="email"
-            maxLength={254}
-            required
-            autoFocus
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          {t('auth.password')}
-          <span className="password-field">
-            <input
-              type={showPassword ? 'text' : 'password'}
-              name="password"
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              maxLength={PASSWORD_MAX}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button
-              type="button"
-              className="link-button"
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((v) => !v)}
-            >
-              {t(showPassword ? 'auth.hide_password' : 'auth.show_password')}
-            </button>
+    <div className="auth-shell">
+      <section className="auth-hero">
+        <span className="auth-blob b1" aria-hidden />
+        <span className="auth-blob b2" aria-hidden />
+        <span className="auth-blob b3" aria-hidden />
+        <div className="auth-brand">
+          <span className="auth-logo" aria-hidden>
+            M
           </span>
-        </label>
-        {signup && (
-          <label>
-            {t('auth.password_confirm')}
-            <input
-              type={showPassword ? 'text' : 'password'}
-              name="password_confirm"
-              autoComplete="new-password"
-              maxLength={PASSWORD_MAX}
-              required
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-            />
-            <span className="muted small">{t('auth.password_hint', { min: PASSWORD_MIN })}</span>
-          </label>
-        )}
+          <span className="auth-brand-name">{t('app.title')}</span>
+        </div>
+        <HeroScene />
+        <div className="auth-hero-copy">
+          <h1>
+            {t('landing.headline_1')} <em>{t('landing.headline_2')}</em>
+          </h1>
+          <p>{t('landing.sub')}</p>
+        </div>
+        <ul className="auth-features">
+          <li>{t('landing.features.highlight')}</li>
+          <li>{t('landing.features.verify')}</li>
+          <li>{t('landing.features.proactive')}</li>
+        </ul>
+      </section>
 
-        {error && (
-          <p className="picker-error" role="alert">
-            {error}
-          </p>
-        )}
+      <main className="auth-main">
+        <div className="auth-panel">
+          <header className="auth-panel-head">
+            <h2>{t(signup ? 'landing.signup_title' : 'landing.signin_title')}</h2>
+            <p>{t(signup ? 'landing.signup_sub' : 'landing.signin_sub')}</p>
+          </header>
 
-        <button type="submit" className="auth-submit" disabled={busy}>
-          {busy && <span className="spinner" aria-hidden />}
-          {t(`auth.${mode}.submit`)}
-        </button>
-      </form>
+          <form className="auth-card" onSubmit={submit} noValidate>
+            <div className="auth-tabs" role="tablist" data-mode={mode}>
+              <span className="auth-tabs-thumb" aria-hidden />
+              {(['signin', 'signup'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === m}
+                  className={mode === m ? 'active' : ''}
+                  onClick={() => switchMode(m)}
+                >
+                  {t(`auth.${m}.tab`)}
+                </button>
+              ))}
+            </div>
+
+            {expired && !error && <p className="muted">{t('auth.expired')}</p>}
+
+            <label>
+              {t('auth.email')}
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                maxLength={254}
+                required
+                autoFocus
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <label>
+              {t('auth.password')}
+              <span className="password-field">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  autoComplete={signup ? 'new-password' : 'current-password'}
+                  maxLength={PASSWORD_MAX}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="link-button"
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((v) => !v)}
+                >
+                  {t(showPassword ? 'auth.hide_password' : 'auth.show_password')}
+                </button>
+              </span>
+            </label>
+            {signup && (
+              <label>
+                {t('auth.password_confirm')}
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password_confirm"
+                  autoComplete="new-password"
+                  maxLength={PASSWORD_MAX}
+                  required
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                />
+                <span className="muted small">{t('auth.password_hint', { min: PASSWORD_MIN })}</span>
+              </label>
+            )}
+
+            {error && (
+              <p className="picker-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="auth-submit" disabled={busy}>
+              {busy && <span className="spinner" aria-hidden />}
+              {t(`auth.${mode}.submit`)}
+            </button>
+          </form>
+          <p className="auth-foot">{t('landing.foot')}</p>
+        </div>
+      </main>
     </div>
   )
 }
