@@ -164,7 +164,8 @@ class Tutor:
                 ctx.doc_id,
                 trigger=ctx.cause,
                 chosen="tutor_turn",
-                rationale=ctx.goal or ("student message" if ctx.cause == "chat" else ""),
+                rationale=(ctx.goal or ("student message" if ctx.cause == "chat" else ""))
+                + (f"\nBu öğrenci hakkında öğrendiklerini kullandı: {', '.join(notes)}" if notes else ""),
                 tools_called=stats.tools_called,
                 latency_ms=int((self.clock() - started) * 1000),
                 payload={"turn_id": ctx.turn_id, "model": getattr(self.llm, "model", None),
@@ -179,6 +180,7 @@ class Tutor:
             remaining = self.budgets.max_seconds - (self.clock() - started)
             if remaining <= 0:
                 stats.budget_hit = "time"
+                self._timed_out(ctx)
                 return
             try:
                 msg = await asyncio.wait_for(
@@ -194,6 +196,7 @@ class Tutor:
             except TimeoutError:
                 # Nothing was appended for this call, so history stays valid.
                 stats.budget_hit = "time"
+                self._timed_out(ctx)
                 return
             except anthropic.APIConnectionError as e:
                 log.warning("LLM unreachable: %s", e)
@@ -285,6 +288,13 @@ class Tutor:
         gone = sorted(drawn - on_board)
         drawn.difference_update(gone)
         return gone
+
+    @staticmethod
+    def _timed_out(ctx: TurnCtx) -> None:
+        """A turn that ran out of time before saying anything still tells the student what happened."""
+        if not ctx.state.get("text_sent"):
+            ctx.text("Bu yanıt zaman sınırına takıldı (yapay zekâ servisi yavaş cevap verdi). "
+                     "Sorunu tekrar gönderir misin?")
 
     def _map_given(self, doc_id: str) -> bool:
         """The map goes into the conversation once; history (also after a restart) shows whether it did."""

@@ -61,6 +61,9 @@ def test_near_duplicate_updates_cap_and_remove():
         {"op": "add", "text": "Önce somut bir sayı örneği ver; soyut tanım işe yaramıyor.", "evidence": ["msg:5"]},
     ], {"msg:5"}, NOW)
     assert len(notes) == 1 and changes[0].op == "update" and notes[0].evidence == ["msg:1", "msg:5"]
+    _, changes = apply_changes(notes, [{"op": "update", "id": "n1", "text": "Önce somut bir sayı örneği ver lütfen.",
+                                        "evidence": ["msg:5"]}], {"msg:5"}, NOW)
+    assert changes == []  # rewording without new evidence: no change
 
     lessons = ["Önce şekil çiz, sonra formül yaz.", "Kısa cümlelerle anlat, uzun paragraf sıktı.",
                "Her adımdan sonra tek bir kontrol sorusu sor.", "Gerçek hayattan hız örneği işe yaradı.",
@@ -116,6 +119,7 @@ async def test_metis_learns_from_a_reaction_shows_it_and_uses_it_next_turn():
     assert "[n1] (works) Önce şekil çiz" in last_user  # the next turn sees what Metis learned
     turn_entry = [e for e in decisions.records("d1") if e.entry.chosen == "tutor_turn"][-1]
     assert turn_entry.payload["teaching_notes_in_context"] == ["n1"]
+    assert "Bu öğrenci hakkında öğrendiklerini kullandı: [n1] (works) Önce şekil çiz" in turn_entry.entry.rationale
 
 
 async def test_reflection_never_blocks_or_breaks_a_turn():
