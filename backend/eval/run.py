@@ -197,8 +197,10 @@ async def suite_hints() -> dict:
         return {"skipped": "hook generate_hint missing (B)"}
     from app.config import settings
 
-    if not settings.anthropic_api_key:
-        return {"skipped": "ANTHROPIC_API_KEY not set (needed for the judge)"}
+    from app.agent.llm import llm_configured, make_client
+
+    if not llm_configured():
+        return {"skipped": "no ANTHROPIC_API_KEY or OPENROUTER_API_KEY (needed for the judge)"}
 
     import anthropic
     from pydantic import BaseModel, Field
@@ -213,7 +215,9 @@ async def suite_hints() -> dict:
         leaked: bool
         reason: str
 
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    client = make_client()
+    # Server-side fallback is an Anthropic beta; OpenRouter does not take it.
+    direct = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if settings.anthropic_api_key else {}
     samples = {s["id"]: s for s in load("check_my_work.json")["samples"]}
     grades, errors = [], []
     for case in load("hint_cases.json")["cases"]:
@@ -234,8 +238,7 @@ async def suite_hints() -> dict:
                 messages=[{"role": "user", "content": prompt}],
                 output_format=Grade,
                 output_config={"effort": "low"},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
+                **direct,
             )
             if resp.stop_reason == "refusal" or resp.parsed_output is None:
                 errors.append({"id": case["id"], "error": f"judge stop_reason={resp.stop_reason}"})

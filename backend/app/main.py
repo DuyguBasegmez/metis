@@ -11,6 +11,7 @@ from app.api import chat, decisions, documents, eval as eval_api, events, health
 from app.db import Base, engine
 from app.ingest import tables as _ingest_tables  # noqa: F401  # register tables on Base
 from app.learner import tables as _learner_tables  # noqa: F401
+from app.agent import checks as _check_tables  # noqa: F401
 from app.ratelimit import RateLimitMiddleware
 
 # Our own loggers (app.*) at INFO; uvicorn only configures its own. Never log uploaded content.

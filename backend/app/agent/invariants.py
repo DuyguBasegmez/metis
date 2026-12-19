@@ -85,7 +85,7 @@ class VerifiedMistakesOnly(Guard):
                     "result. Otherwise use severity 'note' or 'unverified'."
                 )
             return args, None
-        rec = self.checks.get(ctx.doc_id, args.check_id)
+        rec = await self.checks.get(ctx.doc_id, args.check_id)
         if rec is None:
             return args, None  # the tool reports the unknown check_id
         status = rec.line_status.get(args.line_idx)

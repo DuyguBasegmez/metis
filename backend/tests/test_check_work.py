@@ -93,7 +93,7 @@ async def test_check_reads_verifies_and_records_for_i1():
     assert vision.calls == [3]
     assert "WRONG STEP" in r.model_text and "first_error_line: 3" in r.model_text
     assert r.label == "3 satır kontrol edildi, 1 hata"
-    rec = checks.get(DOC, r.evidence_ref)
+    rec = (await checks.get(DOC, r.evidence_ref))
     assert rec.line_status == {2: "equivalent", 3: "not_equivalent"}
 
     annotate = guarded(Annotate(StubDocumentSource(), checks), VerifiedMistakesOnly(checks),
@@ -135,20 +135,20 @@ async def test_recheck_applies_correction_and_returns_new_check():
     r = await tool(FakeVision(["2x + 3 = 9", "2x = 6", "x = 4"]), checks).run(CheckWorkInput(), c := ctx(strokes()))
     r2 = await RecheckWork(checks, fake_verify).run(
         RecheckInput(check_id=r.evidence_ref, corrections=[{"line_idx": 3, "text": "x = 3"}]), c)
-    rec2 = checks.get(DOC, r2.evidence_ref)
+    rec2 = (await checks.get(DOC, r2.evidence_ref))
     assert rec2.check_id != r.evidence_ref and rec2.transcription[2] == "x = 3"
     assert "not_equivalent" not in rec2.line_status.values()
-    assert rec2.line_rects == checks.get(DOC, r.evidence_ref).line_rects
+    assert rec2.line_rects == (await checks.get(DOC, r.evidence_ref)).line_rects
 
 
 async def test_problem_checks_line_one_and_survives_recheck():
     checks = CheckRegistry()
     r = await tool(FakeVision(["2x + 3 = 9", "2x = 6", "x = 4"]), checks).run(
         CheckWorkInput(problem="2x + 3 = 9"), c := ctx(strokes()))
-    assert 1 in checks.get(DOC, r.evidence_ref).line_status and "Problem" in r.model_text
+    assert 1 in (await checks.get(DOC, r.evidence_ref)).line_status and "Problem" in r.model_text
     r2 = await RecheckWork(checks, fake_verify).run(
         RecheckInput(check_id=r.evidence_ref, corrections=[{"line_idx": 3, "text": "x = 3"}]), c)
-    assert 1 in checks.get(DOC, r2.evidence_ref).line_status
+    assert 1 in (await checks.get(DOC, r2.evidence_ref)).line_status
 
 
 # ---------------------------------------------------------------- events API
