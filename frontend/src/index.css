@@ -810,3 +810,133 @@ a.canvas-action {
 .excalidraw .layer-ui__wrapper__top-right .default-sidebar-trigger {
   display: none;
 }
+
+/* Sign in / sign up */
+.auth {
+  min-height: 100vh;
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 64px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  background: #fff;
+  border: 1px solid #e3e3e8;
+  border-radius: 12px;
+}
+
+.auth-card p {
+  margin: 0;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #f4f3ef;
+  border-radius: 8px;
+  padding: 3px;
+}
+
+.auth-tabs button {
+  border: none;
+  background: transparent;
+  padding: 8px;
+  border-radius: 6px;
+  color: #555;
+}
+
+.auth-tabs button.active {
+  background: #fff;
+  color: #4c3fd6;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.auth-card input {
+  font: inherit;
+  font-weight: 400;
+  padding: 10px 12px;
+  border: 1px solid #d4d4da;
+  border-radius: 8px;
+}
+
+.auth-card input:focus {
+  outline: 2px solid #c9c6ef;
+  border-color: #4c3fd6;
+}
+
+.auth-submit {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 11px;
+  border: none;
+  border-radius: 8px;
+  background: #4c3fd6;
+  color: #fff;
+  font-weight: 600;
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
+.auth-checking {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.picker-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.account {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.password-field input {
+  flex: 1;
+  padding-right: 64px;
+}
+
+.password-field .link-button {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 13px;
+  font-weight: 400;
+}

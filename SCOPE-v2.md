@@ -147,6 +147,11 @@ Every Tutor turn and every trigger decision writes `{ts, trigger, options, chose
 ```
 GET  /api/health                              -> {"ok": true}
 
+POST /api/auth/signup        AuthRequest   -> 201 User + session cookie            (C)
+POST /api/auth/login         AuthRequest   -> User + session cookie                (C)
+POST /api/auth/logout                      -> 204, cookie cleared                  (C)
+GET  /api/auth/me                          -> User | 401                           (C)
+
 POST /api/documents          multipart file=<pdf>   -> Document          (C)
 GET  /api/documents                                 -> DocumentSummary[] (C)
 GET  /api/documents/{doc_id}                        -> Document          (C)
@@ -162,6 +167,7 @@ POST /api/quizzes/{quiz_id}/answers  QuizAnswers -> QuizResult                  
 GET  /api/documents/{doc_id}/learner-model       -> LearnerModel                       (B)
 GET  /api/documents/{doc_id}/decisions           -> DecisionLogEntry[]                 (B)
 ```
+- **Accounts (C):** every route except `health`, `eval` and `auth/*` needs the `metis_session` cookie (HttpOnly, Secure, SameSite=Lax, 7 days) and answers 401 without it. Every `doc_id` (path, query or body) must belong to the caller, otherwise 404: a foreign document looks like a missing one. Cross-site POST/PUT/DELETE (by `Origin` / `Sec-Fetch-Site`) get 403.
 - **One stream per open document.** The frontend opens `GET /api/stream` with `EventSource` when a document opens and keeps it open. Chat replies and proactive turns arrive on it. A cannot open a stream with a POST, which is why chat returns 202 rather than streaming its own reply.
 - **Scene saves:** the frontend PUTs the scene with a debounce (~2 s) **and flushes a save before sending `chat` or `handwriting_block_done`**, so the agent sees the current canvas.
 - **Quiz answers** are graded synchronously by the answers endpoint. The backend then feeds the result to the trigger gate itself, so the client does not send a separate `quiz_answered` event.
@@ -313,7 +319,9 @@ verify_steps(lines: list[str], kind: Literal["expr", "equation"], problem: str |
 
 ### 4.9 Database (Postgres)
 ```
-documents     (id, title, filename, page_count, created_at)                                  -- C
+users         (id, email unique lower-case, password_hash argon2id, created_at)                -- C
+sessions      (id = sha256(cookie token), user_id, created_at, expires_at)                    -- C
+documents     (id, title, filename, page_count, created_at, owner_id → users)                 -- C
 pages         (document_id, n, width, height, canvas_x, canvas_y, text,
                words jsonb  -- [[x0,y0,x1,y1,"word",block,line,word_no], ...] page coords
                tsv tsvector, pk(document_id, n))                                              -- C

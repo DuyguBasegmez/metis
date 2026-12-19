@@ -8,10 +8,12 @@ import asyncio
 import json
 from collections.abc import AsyncIterator
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from sse_starlette.sse import EventSourceResponse
 
 from app.agent.hub import StreamHub, hub
+from app.auth.deps import DocAccess, current_user, doc_access
+from app.auth.service import AuthUser
 
 router = APIRouter()
 
@@ -31,5 +33,6 @@ async def stream_messages(h: StreamHub, doc_id: str, ping_seconds: float = PING_
 
 
 @router.get("/stream")
-async def stream(doc_id: str):
+async def stream(doc_id: str, user: AuthUser = Depends(current_user), access: DocAccess = Depends(doc_access)):
+    doc_id = await access.require(user, doc_id)
     return EventSourceResponse(stream_messages(hub, doc_id))

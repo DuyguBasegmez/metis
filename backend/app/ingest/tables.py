@@ -9,6 +9,7 @@ from sqlalchemy import Computed, DateTime, Float, ForeignKey, Index, Integer, St
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.auth import tables as _auth_tables  # noqa: F401  # users must be known for the FK
 from app.db import Base
 
 
@@ -24,6 +25,10 @@ class DocumentRow(Base):
     filename: Mapped[str] = mapped_column(String(300))
     page_count: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # NULL only for documents uploaded before accounts existed: nobody can open those.
+    owner_id: Mapped[str | None] = mapped_column(
+        Uuid(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
 
 
 class PageRow(Base):

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError, listDocuments, uploadDocument } from '../api/client'
+import { useAuth } from '../auth/session'
 import type { DocumentSummary } from '../contracts'
 
 // Start screen when no document is open: upload a PDF or pick an earlier one.
@@ -30,6 +31,9 @@ export function DocumentPicker() {
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  const user = useAuth((s) => s.user)
+  const [signingOut, setSigningOut] = useState(false)
+  const [signOutFailed, setSignOutFailed] = useState(false)
 
   useEffect(() => {
     listDocuments()
@@ -59,7 +63,29 @@ export function DocumentPicker() {
   return (
     <div className="picker">
       <header className="picker-header">
-        <h1>{t('app.title')}</h1>
+        <div className="picker-header-row">
+          <h1>{t('app.title')}</h1>
+          {user && (
+            <div className="account">
+              <span className="muted small">{user.email}</span>
+              <button
+                className="link-button"
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true)
+                  setSignOutFailed(false)
+                  if (!(await useAuth.getState().signOut())) {
+                    setSigningOut(false)
+                    setSignOutFailed(true)
+                  }
+                }}
+              >
+                {t('auth.signout')}
+              </button>
+              {signOutFailed && <span className="picker-error small">{t('auth.errors.signout_failed')}</span>}
+            </div>
+          )}
+        </div>
         <p>{t('picker.tagline')}</p>
       </header>
 

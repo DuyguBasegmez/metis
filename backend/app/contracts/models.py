@@ -360,10 +360,28 @@ class VerifyResult(BaseModel):
     first_error_line: int | None = Field(default=None, description="1-based line of the first not_equivalent step")
 
 
+# ---------------------------------------------------------------- auth (added by C, see C-NOTLAR.md)
+
+
+class AuthRequest(BaseModel):
+    """POST /api/auth/signup and /api/auth/login. Rules (checked by the server): email up to 254
+    chars, password 8-128 chars."""
+
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+class User(BaseModel):
+    """The signed-in user: GET /api/auth/me, and the answer to signup/login."""
+
+    id: str
+    email: str
+
+
 # Every model exported to TypeScript.
 EXPORTED: list[type[BaseModel]] = [
     Rect, Point, DocumentSummary, Page, Document, Scene,
     ElementSummary, EventContext, ChatRequest, MetisEvent, TurnAccepted, EventAccepted,
-    Quiz, QuizAnswers, QuizResult, UICommand, DecisionLogEntry, LearnerModel,
+    Quiz, QuizAnswers, QuizResult, UICommand, DecisionLogEntry, LearnerModel, AuthRequest, User,
     *STREAM_EVENTS.values(),
 ]

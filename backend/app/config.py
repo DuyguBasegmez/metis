@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     jev_api_key: str = ""  # unused: Jev runs through OpenRouter's decisions endpoint with OPENROUTER_API_KEY
     jev_model: str = "typesafe/jev-1.16"
     jev_enabled: bool = True  # False: the gate uses rules only (eval comparison, or if Jev misbehaves)
+    # Session cookie only over HTTPS. Set COOKIE_SECURE=false only for plain-http local dev outside localhost.
+    cookie_secure: bool = True
     database_url: str = "postgresql+psycopg://metis:metis@localhost:5432/metis"
     data_dir: str = "./data"
     model: str = "claude-opus-5-5"  # on OpenRouter: anthropic/claude-opus-5.5, anthropic/claude-haiku-5.5

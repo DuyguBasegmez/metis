@@ -133,5 +133,37 @@
       "recheck_work": "yeniden kontrol",
       "verify_steps": "adım doğrulama"
     }
+  },
+  "auth": {
+    "signin": {
+      "tab": "Giriş yap",
+      "submit": "Giriş yap"
+    },
+    "signup": {
+      "tab": "Kayıt ol",
+      "submit": "Hesap oluştur"
+    },
+    "email": "E-posta",
+    "password": "Şifre",
+    "password_confirm": "Şifre (tekrar)",
+    "password_hint": "En az {{min}} karakter. Uzun bir cümle de olur; yaygın şifreler ve e-postanı içeren şifreler kabul edilmez.",
+    "signout": "Çıkış yap",
+    "retry": "Tekrar dene",
+    "expired": "Oturumun sona erdi, lütfen tekrar giriş yap.",
+    "errors": {
+      "bad_email": "Geçerli bir e-posta adresi gir.",
+      "password_required": "Şifreni gir.",
+      "password_length": "Şifre {{min}}–{{max}} karakter olmalı.",
+      "password_mismatch": "Şifreler aynı değil.",
+      "wrong_credentials": "E-posta veya şifre hatalı.",
+      "email_taken": "Bu e-posta ile bir hesap zaten var. Giriş yapmayı dene.",
+      "rate_limited": "Çok fazla deneme yapıldı, biraz sonra tekrar dene.",
+      "offline": "Sunucuya ulaşılamıyor.",
+      "other": "Bir şeyler ters gitti, tekrar dene.",
+      "password_blank": "Şifre sadece boşluktan oluşamaz.",
+      "signout_failed": "Çıkış yapılamadı, bağlantını kontrol edip tekrar dene."
+    },
+    "show_password": "Göster",
+    "hide_password": "Gizle"
   }
 }
