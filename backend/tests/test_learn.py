@@ -327,3 +327,12 @@ async def test_grounding_accepts_a_close_quote_and_keeps_the_page_words():
     r = await quiz_tool().run(MakeQuizInput(questions=[{**CALC, "prompt": "f(x) = x³ ise türevi nedir?",
                                                         "answer": "3x^2", "key_steps": None}]), ctx())
     assert "not verifiable (calculus step)" in r.model_text  # no key_steps needed for a derivative
+
+
+def test_quiz_turns_reply_in_the_panel_not_only_on_the_board():
+    from app.agent.tutor import Tutor
+
+    quiz = TurnCtx(turn_id="t", doc_id=DOC, cause="quiz", goal="give feedback", request=None, hub=StreamHub())
+    offer = TurnCtx(turn_id="t", doc_id=DOC, cause="offer", goal="explain", request=None, hub=StreamHub())
+    assert "side panel" in Tutor._instruction(quiz) and "no chat box" not in Tutor._instruction(quiz)
+    assert "no chat box" in Tutor._instruction(offer)

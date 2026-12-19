@@ -279,6 +279,12 @@ class Tutor:
     def _instruction(ctx: TurnCtx) -> str:
         if isinstance(ctx.request, ChatRequest):
             return f"Student's message:\n{ctx.request.message}"
+        if ctx.goal and ctx.cause == "quiz":  # shown in the side panel, next to the graded quiz card
+            return (
+                f"The student submitted the quiz. Your goal for this turn: {ctx.goal}\n"
+                "Your reply appears in the side panel next to the quiz card: write the feedback there and "
+                "point at the source on the board."
+            )
         if ctx.goal:
             return (
                 f"The student did not write anything. Your goal for this turn: {ctx.goal}\n"
