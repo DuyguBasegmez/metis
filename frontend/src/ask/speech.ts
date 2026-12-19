@@ -115,6 +115,8 @@ export function useSpeechInput({ lang, onText, onDone }: Options) {
     }
 
     rec.onresult = (e) => {
+      // Chrome can deliver a last result after onend: the question is already sent, ignore it.
+      if (recRef.current !== rec) return
       // Rebuild from all results each time: Safari re-sends earlier results in continuous mode.
       let text = ''
       for (let i = 0; i < e.results.length; i++) text += e.results[i][0]?.transcript ?? ''
@@ -123,6 +125,7 @@ export function useSpeechInput({ lang, onText, onDone }: Options) {
       armSilence(SILENCE_MS)
     }
     rec.onerror = (e) => {
+      if (recRef.current !== rec) return
       const err = toError(e.error)
       if (!err) return
       failedRef.current = true
