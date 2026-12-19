@@ -75,6 +75,17 @@ async def _layout_at(docs: DocumentSource, ctx: TurnCtx, r: Rect) -> PageLayout:
                else min(abs(cy - lay.canvas_y), abs(cy - lay.canvas_y - lay.height)))
 
 
+REGION_NAMES = "top-left, top, top-right, left, center, right, bottom-left, bottom, bottom-right"
+
+
+async def _figure(docs: DocumentSource, ctx: TurnCtx, fig_id: str):
+    index = getattr(docs, "figures", None)
+    fig = index and await index.get(ctx.doc_id, fig_id)
+    if not fig:
+        raise ToolError(f"Unknown figure {fig_id!r}. Use an id from <figures> or the document map (fig-<page>-<k>).")
+    return fig
+
+
 async def _anchor(docs: DocumentSource, ctx: TurnCtx, page: int, text: str, occurrence: int) -> tuple[PageLayout, geo.AnchorMatch]:
     layout = await _layout(docs, ctx, page)
     match = geo.find_anchor(layout, text, occurrence)
@@ -157,6 +168,10 @@ class AnnotateInput(BaseModel):
     element_ids: list[str] | None = Field(default=None, description="Target the student's own drawings/text by element id")
     check_id: str | None = Field(default=None, description="Target a handwritten line from a check-my-work result")
     line_idx: int | None = Field(default=None, ge=1, description="With check_id: the 1-based line number")
+    figure_id: str | None = Field(default=None, description="Target a picture or chart of the PDF (fig-<page>-<k>)")
+    region: Literal["whole", "top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom",
+                    "bottom-right"] = Field(
+        default="whole", description="With figure_id: which ninth of the figure (3x3 grid), as seen in the image")
 
     @field_validator("note")
     @classmethod
@@ -165,9 +180,11 @@ class AnnotateInput(BaseModel):
 
     @model_validator(mode="after")
     def _one_target(self):
-        targets = [self.anchor_text is not None, bool(self.element_ids), self.check_id is not None]
+        targets = [self.anchor_text is not None, bool(self.element_ids), self.check_id is not None,
+                   self.figure_id is not None]
         if sum(targets) != 1:
-            raise ValueError("give exactly one target: anchor_text (+page), element_ids, or check_id (+line_idx)")
+            raise ValueError("give exactly one target: anchor_text (+page), element_ids, check_id (+line_idx) "
+                             "or figure_id (+region)")
         if self.anchor_text is not None and self.page is None:
             raise ValueError("anchor_text needs page")
         if self.check_id is not None and self.line_idx is None:
@@ -180,7 +197,8 @@ class Annotate:
     description: ClassVar[str] = (
         "Circle, underline or box something on the board, optionally with a short handwritten note in the "
         "margin and an arrow to it. Target exactly one of: a phrase in the PDF (page + anchor_text), the "
-        "student's elements (element_ids), or a handwritten line from a check (check_id + line_idx). "
+        "student's elements (element_ids), a handwritten line from a check (check_id + line_idx), or a "
+        "picture/chart of the PDF (figure_id, optionally region: one ninth of it). "
         "Red 'mistake' marks are only allowed on lines a check found wrong."
     )
     input_model: ClassVar[type[BaseModel]] = AnnotateInput
@@ -196,6 +214,8 @@ class Annotate:
             return f"s.{args.page} işaretlendi"
         if args.element_ids:
             return "Çizimin işaretlendi"
+        if args.figure_id:
+            return f"s.{args.figure_id.split('-')[1] if args.figure_id.count('-') == 2 else '?'} şekil işaretlendi"
         return f"{args.line_idx}. satır işaretlendi"
 
     async def _target(self, args: AnnotateInput, ctx: TurnCtx) -> tuple[Rect, PageLayout, str]:
@@ -210,6 +230,11 @@ class Annotate:
                 raise ToolError(f"Unknown element ids {missing}. Use ids from board_state.elements.")
             r = geo.pad(geo.union([boxes[i] for i in args.element_ids]), 6)
             return r, await _layout_at(self.docs, ctx, r), f"elements {', '.join(args.element_ids)}"
+        if args.figure_id:
+            fig = await _figure(self.docs, ctx, args.figure_id)
+            r = geo.pad(fig.region(args.region), 4)
+            part = "" if args.region == "whole" else f" ({args.region} part)"
+            return r, await _layout(self.docs, ctx, fig.page), f"figure {fig.id}{part} on p.{fig.page}"
         rec = await self.checks.get(ctx.doc_id, args.check_id)
         if rec is None:
             raise ToolError(f"Unknown check_id {args.check_id!r}.")
@@ -254,6 +279,7 @@ class WriteTextInput(BaseModel):
         description="Place it beside this phrase printed in the PDF page (not the student's handwriting; "
         "for a note on a checked line use annotate with check_id)",
     )
+    near_figure_id: str | None = Field(default=None, description="Place it beside this picture/chart (fig-<page>-<k>)")
     size: Literal["s", "m", "l"] = "m"
     color: Color = "blue"
 
@@ -277,9 +303,13 @@ class WriteText:
 
     async def run(self, args: WriteTextInput, ctx: TurnCtx) -> ToolResult:
         free = getattr(ctx, "free_area", None)
-        if free is not None and not args.near_anchor_text:
+        if free is not None and not args.near_anchor_text and not args.near_figure_id:
             return self._beside(args, ctx, free)
-        if args.near_anchor_text:
+        if args.near_figure_id:
+            fig = await _figure(self.docs, ctx, args.near_figure_id)
+            layout = await _layout(self.docs, ctx, fig.page)
+            near_y = fig.rect.y
+        elif args.near_anchor_text:
             layout, m = await _anchor(self.docs, ctx, args.page, args.near_anchor_text, 1)
             near_y = m.rects[0].y
         else:
@@ -322,6 +352,7 @@ NOTE_STACK_GAP = 16.0
 class PanToInput(BaseModel):
     page: int = Field(ge=1)
     anchor_text: str | None = Field(default=None, description="Centre the view on this phrase of the page")
+    figure_id: str | None = Field(default=None, description="Centre the view on this picture/chart (fig-<page>-<k>)")
 
 
 class PanTo:
@@ -337,7 +368,10 @@ class PanTo:
         self.docs = docs
 
     async def run(self, args: PanToInput, ctx: TurnCtx) -> ToolResult:
-        if args.anchor_text:
+        if args.figure_id:
+            fig = await _figure(self.docs, ctx, args.figure_id)
+            rect = geo.view_rect(await _layout(self.docs, ctx, fig.page), fig.rect)
+        elif args.anchor_text:
             layout, m = await _anchor(self.docs, ctx, args.page, args.anchor_text, 1)
             rect = geo.view_rect(layout, geo.union(m.rects))
         else:

@@ -131,6 +131,7 @@ class Tutor:
 
         await self.history.load(ctx.doc_id)
         pages = await self._visible_pages(ctx.doc_id, req)
+        figures_text = await self._figures_text(ctx.doc_id, [p.n for p in pages])
         gone = self._gone_marks(ctx.doc_id, req)
         notes = notes_for_context(await self.notes.get(ctx.doc_id)) if self.notes is not None else []
         if self.learner is not None:
@@ -149,7 +150,7 @@ class Tutor:
                 "role": "user",
                 "content": user_turn_content(
                     req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone, learner_text,
-                    doc_map,
+                    doc_map, figures_text,
                 ),
             },
         )
@@ -303,6 +304,19 @@ class Tutor:
                 if any(b.get("type") == "text" and "<document_map" in b.get("text", "") for b in m["content"]):
                     return True
         return False
+
+    async def _figures_text(self, doc_id: str, page_numbers: list[int]) -> str | None:
+        """Pictures and charts on the pages in view, by id, so the model can point at them."""
+        index = getattr(self.docs, "figures", None)
+        if index is None:
+            return None
+        try:
+            lines = [f"p.{n}: " + "; ".join(f.describe() for f in figs)
+                     for n in page_numbers if (figs := await index.on_page(doc_id, n))]
+        except Exception:  # figures help; a turn never fails for them
+            log.exception("could not list the figures of %s", doc_id)
+            return None
+        return "\n".join(lines) or None
 
     async def _visible_pages(self, doc_id: str, req: EventContext | None) -> list[PageText]:
         if req is None:
