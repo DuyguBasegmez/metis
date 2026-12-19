@@ -1123,3 +1123,34 @@ li.wrong .quiz-mark {
 .quiz-input:disabled {
   color: inherit;
 }
+
+/* ---- a box that travelled with Metis: the way back */
+.ask-return {
+  border: 1px solid #c9c5ef;
+  border-radius: 999px;
+  background: #fff;
+  color: #4b3fd6;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ask-return:hover {
+  background: #f0eefc;
+}
+.ask-origin {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border-radius: 50% 50% 50% 4px;
+  border: 2px dashed #4b3fd6;
+  background: rgb(255 255 255 / 0.9);
+  color: #4b3fd6;
+  font-weight: 700;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.ask-origin:hover {
+  background: #f0eefc;
+}

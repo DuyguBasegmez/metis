@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCamera } from '../canvas/camera'
+import { returnHome } from './follow'
 import { RichText } from './RichText'
 import { sendQuestion } from './sendQuestion'
 import { useThreads, type Thread } from './threads'
@@ -93,6 +94,11 @@ export function AskBox({ thread, left, top }: { thread: Thread; left: number; to
           <span className="ask-attached" title={t('ask.attached_title')}>
             {t('ask.attached', { count: thread.selection_ids.length })}
           </span>
+        )}
+        {thread.home && (
+          <button className="ask-return" title={t('ask.return_title')} onClick={() => returnHome(thread.id)}>
+            ↩ {t('ask.return')}
+          </button>
         )}
         <button className="icon-btn" title={t('ask.collapse')} onClick={() => setCollapsed(thread.id, true)}>
           –

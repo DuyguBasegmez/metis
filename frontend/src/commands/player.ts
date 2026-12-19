@@ -6,6 +6,7 @@ import { panToRect } from '../canvas/navigation'
 import { onUICommand } from '../stream/dispatcher'
 import { buildAnnotate, buildDiagram, buildHighlight, buildWriteText, type Drawable } from './build'
 import { NOTE_FONT_SIZE } from './style'
+import { boxFollowsPan } from '../ask/follow'
 
 // Plays backend UI commands on the canvas, strictly in order (SCOPE-v2.md 4.5).
 // AI elements are written with CaptureUpdateAction.NEVER: they are not part of the
@@ -141,6 +142,7 @@ export async function execute(command: UICommand, turn_id: string): Promise<void
     case 'draw_diagram':
       return draw(await buildDiagram(command), animate)
     case 'pan_to':
+      boxFollowsPan(turn_id, command.rect) // before the pan: it remembers the view the box came from
       panToRect(command.rect)
       if (animate) await sleep(PAN_SETTLE_MS)
       return

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { paneToScene, sceneToPane, useCamera } from '../canvas/camera'
 import { useMetis } from '../store'
 import { AskBox } from './AskBox'
+import { returnHome } from './follow'
 import { openAskBox } from './openAskBox'
 import { useThreads } from './threads'
 
@@ -56,6 +57,23 @@ export function AskLayer() {
         if (!thread || thread.archived) return null
         const p = sceneToPane(thread.anchor, cam)
         return <AskBox key={id} thread={thread} left={p.x} top={p.y} />
+      })}
+      {/* where a travelling box was asked: one click brings the view and the box back */}
+      {order.map((id) => {
+        const thread = threads[id]
+        if (!thread?.home || thread.archived) return null
+        const p = sceneToPane(thread.home.anchor, cam)
+        return (
+          <button
+            key={`home-${id}`}
+            className="ask-origin"
+            style={{ left: p.x, top: p.y }}
+            title={t('ask.origin_title')}
+            onClick={() => returnHome(id)}
+          >
+            ?
+          </button>
+        )
       })}
     </div>
   )
