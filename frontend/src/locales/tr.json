@@ -6,7 +6,16 @@
     "documents_button": "Belgeler",
     "documents_button_title": "Belge listesine dön",
     "signout_button_title": "Çıkış yap ({{email}})",
-    "signout_failed_short": "Çıkış yapılamadı"
+    "signout_failed_short": "Çıkış yapılamadı",
+    "more": "Diğer: belgeler, PDF indir, çıkış",
+    "panels_label": "Paneller"
+  },
+  "export": {
+    "button": "PDF indir",
+    "button_title": "Belgeyi üstündeki yazılar, çizimler ve Metis'in notlarıyla birlikte PDF olarak indir",
+    "progress": "Hazırlanıyor… {{done}}/{{total}}",
+    "failed": "PDF oluşturulamadı. Tekrar denemek için tıkla.",
+    "failed_short": "PDF olmadı, tekrar dene"
   },
   "document": {
     "loading": "Belge yükleniyor…",
@@ -203,7 +212,8 @@
     "expired": "Bu test artık geçerli değil. Metis'ten yeni bir test iste.",
     "delete": "Testi sil",
     "delete_confirm": "Bu test tuvalden silinsin mi?",
-    "metis": "Metis"
+    "metis": "Metis",
+    "page": "s. {{n}}"
   },
   "topics": {
     "button": "Konular",
@@ -230,5 +240,25 @@
       "diagnostic": "Tanı sorusu"
     },
     "hypotheses": "Olası neden"
+  },
+  "landing": {
+    "headline_1": "Ders notun, kalemin ve öğretmenin",
+    "headline_2": "aynı sayfada.",
+    "sub": "PDF'ini yükle, üzerine yaz, takıldığın yeri işaretle. Metis sayfada ne olduğunu görür, kitabı vurgular, çözümünü kontrol eder ve ne zaman yardım edeceğine kendisi karar verir.",
+    "features": {
+      "highlight": "Kitabın üzerinde anlatır",
+      "verify": "El yazısı çözümü doğrular",
+      "proactive": "Takıldığını fark eder"
+    },
+    "signin_title": "Tekrar hoş geldin",
+    "signin_sub": "Kaldığın yerden devam etmek için giriş yap.",
+    "signup_title": "Hesabını oluştur",
+    "signup_sub": "Bir dakikada hazırsın, kart bilgisi gerekmez.",
+    "foot": "Yüklediğin belgelerdeki kişisel bilgiler modele gönderilmeden önce gizlenir.",
+    "scene": {
+      "verified": "Doğrulandı: eşdeğer",
+      "note_1": "Harika, doğru!",
+      "note_2": "Bir de sağlama?"
+    }
   }
 }

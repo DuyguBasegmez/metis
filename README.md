@@ -5,16 +5,11 @@
 - **Takım Numarası:** Group 7
 - **Takım Üyeleri:** İlker Uluseri (frontend, tuval), Sude Toral (agent, backend), Duygu Başeğmez (veri, altyapı, doğrulayıcı, eval, deploy)
 - **Canlı Uygulama URL:** https://group7.gdgoncampusyu.com
-- **Sunum / Slayt Linki (varsa):** ...
+- **Sunum / Slayt Linki (varsa):** [`Metis-Sunum.pptx`](Metis-Sunum.pptx) (repoda)
 
 ## Test / Demo Hesabı
 
-Uygulamada giriş ekranı var. Jüri için hazır hesap:
-
-- **E-posta:** TODO
-- **Şifre:** TODO
-
-Hesapta örnek bir ders notu (Özdeğerler ve Denklemler, 4 sayfa) yüklü. Kendi PDF'inizi de yükleyebilirsiniz (≤ 50 sayfa).
+Hazır hesap gerekmiyor: giriş ekranında **Kayıt ol** sekmesinden e-posta ve en az 8 karakterlik bir şifreyle hesap açılır. Hesap açmadan arayüzü denemek için `?mock` adresi (örnek bir tur oynatır, gerçek model çağırmaz).
 
 ## Problem ve Çözüm
 
@@ -26,10 +21,10 @@ Hesapta örnek bir ders notu (Özdeğerler ve Denklemler, 4 sayfa) yüklü. Kend
 
 Metis tek bir prompt'tan metin döndürmez. Üç ayrı karar katmanı var: **ne zaman** yardım edileceğine karar veren bir tetikleyici kapı, **nasıl** yardım edileceğini araç çağırarak yürüten bir Tutor döngüsü ve AI'nın yanılmasının pahalı olduğu yerlerde (matematiksel doğruluk) son sözü söyleyen **deterministik doğrulayıcılar**.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tetikleyici kapıda Jev (`typesafe/jev-1.16`). Matematik doğrulaması LLM değil, SymPy.
+- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve el yazısı okuma; canlıda Claude Sonnet 5.5, OpenRouter üzerinden; `ANTHROPIC_API_KEY` verilirse doğrudan Anthropic API). Tetikleyici kapıda Jev (`typesafe/jev-1.16`). Öğrencinin nasıl öğrendiğine dair kısa pedagojik hafıza özeti için Claude Haiku. Model `MODEL` ayarıyla seçilir. Matematik doğrulaması LLM değil, SymPy.
 - **Agent Araçları (Tools, 13):**
   - *Belge:* `get_page_text`, `search_document` (belge haritası ile birlikte: her sayfanın başlık ve terimleri)
-  - *Tuval:* `highlight`, `annotate` (not + ok, daire), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
+  - *Tuval:* `highlight`, `annotate` (not + ok, daire; PDF'teki bir resim ya da grafiğe de), `write_text` (el yazısı fontuyla), `pan_to`, `erase`
   - *Kontrol:* `check_handwritten_work` (satırları ayır → görsel okuma → SymPy doğrulayıcı), `recheck_work` (öğrenci "şunu yanlış okudun" derse)
   - *Öğrenme:* `make_quiz`, `record_hypotheses`, `resolve_hypotheses`, `study_overview`
 - **Çok Adımlı Akış:**
@@ -118,9 +113,12 @@ Belge haritası (10 sayfalık belge, başka sayfalar hakkında 5 soru): doğru s
 
 ## Bilinen Kısıtlar (varsa)
 
-- **Şekiller:** Metis metni vurgulayıp kenara yazabilir ama PDF içindeki bir şeklin (devre şeması, grafik) belirli bir yerini henüz gösteremez; devre gibi şemaları kendisi çizemez.
+- **Şekiller:** Metis PDF'teki resim ve grafikleri bulup gösterebilir, ama işaret kaba: şeklin tamamı ya da dokuzda biri (3×3 ızgara). Devre şeması gibi yeni şemaları kendisi çizemez.
 - **Test kartları** tarayıcıda (localStorage) saklanır: başka bir cihazdan açınca görünmez. Öğrenci modeli ve sohbet geçmişi ise sunucuda.
 - **Eval:** Doğrulayıcı ölçümleri tam; check-my-work, tetikleyici ve ipucu kalitesi setleri hazır ama son çalıştırmada model bağlantıları (hooks) eksik olduğu için atlandı.
 - **Tuvaldeki matematik** düz metin olarak yazılır (√, ², ≠ gibi semboller destekli); kesir ve matris gibi LaTeX yapıları yalnızca sorma kutusunda görüntülenir.
 - **Matematik kontrolü** cebirsel adımlar içindir; türev/integral gösterimi okunur ama "doğrulanamadı" (turuncu) olarak işaretlenir, asla kırmızı değil.
 - En iyi deneyim masaüstü ya da kalemli tablette; arayüz şimdilik yalnızca Türkçe.
+- PDF en fazla 20 MB ve 50 sayfa.
+- Sesli soru tarayıcının konuşma tanımasını kullanır (Chrome/Edge'de Türkçe en iyi sonuç).
+- Model çıktısı deterministik değildir; invariant'lar davranışı sınırlar ama her turda aynı çizimi garanti etmez.

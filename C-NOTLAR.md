@@ -19,6 +19,16 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
+## PDF indir: üstündeki yazılarla birlikte (C, branch `c/pdf-export`) ⚠ A'nın dosyaları
+
+Contract ve backend değişmedi, PDF tarayıcıda oluşturuluyor.
+- [ ] **A, frontend:** Sağ üstte "PDF indir" butonu var (`Canvas.tsx` → `ExportPdfButton`, mantık `export/exportPdf.ts`). Her belge sayfası bir PDF sayfası: orijinal sayfa görüntüsü, öğrencinin mürekkebi ve Metis'in çizimleri. Her çizim en yakın sayfaya bağlanıyor (400 birime kadar). Dışarı taşan not varsa sayfa onu kapsayacak kadar büyüyor (40 birim boşlukla), yoksa orijinal ölçüde kalıyor. Hiçbir sayfaya yakın olmayan çizimler sondaki ek bir sayfaya gidiyor. 2x çözünürlük (sayfa PNG'leriyle aynı), JPEG %88. Butonda ilerleme gösteriliyor ("Hazırlanıyor… 3/12"). Metinler `export.*` altında.
+- [ ] **Yeni bağımlılık:** `pdf-lib` (MIT). Sadece butona basınca yükleniyor.
+- [ ] **Dahil olmayanlar:** soru kutuları ve quiz kartları (HTML katmanı, tuval öğesi değil). PDF'teki metin seçilemez, sayfalar görüntü olarak gömülü.
+- Test: headless Chrome ile `?mock` üzerinde denendi. 2 sayfa + kenar notu + uzak çizim → 3 sayfalık PDF; 1. sayfa nota göre genişledi, 2. sayfa 595×842 kaldı.
+
+---
+
 ## Sesli soru (Türkçe konuşmadan yazıya) (C, branch `c/voice-ask`) ⚠ A'nın dosyaları
 
 Contract ve backend değişmedi. Ses metne tarayıcıda çevriliyor, sonra her zamanki `sendQuestion` → `POST /api/chat` akışıyla gidiyor.
