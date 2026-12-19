@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Awaitable, Callable
 
-from sqlalchemy import Boolean, DateTime, String, Text
+from sqlalchemy import select, Boolean, DateTime, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -60,6 +60,11 @@ class QuizStore:
 
     async def get(self, quiz_id: str) -> QuizRecord | None:
         return self._quizzes.get(quiz_id)
+
+    async def asked(self, doc_id: str) -> list[tuple[str, KeyEntry]]:
+        """(prompt, key) of every question already shown for this document."""
+        return [(q.prompt, r.key[q.question_id]) for r in self._quizzes.values() if r.doc_id == doc_id
+                for q in r.questions]
 
     async def add_attempt(self, rec: QuizRecord, question_id: str, answer: str, correct: bool | None,
                           feedback: str) -> str:
@@ -121,6 +126,19 @@ class PgQuizStore(QuizStore):
                          {k: KeyEntry(**v) for k, v in row.answer_key.items()})
         self._quizzes[rec.quiz_id] = rec
         return rec
+
+    async def asked(self, doc_id: str) -> list[tuple[str, KeyEntry]]:
+        try:  # quizzes from before a restart are in the table only
+            async with SessionLocal() as s:
+                rows = (await s.execute(select(QuizRow).where(QuizRow.document_id == doc_id))).scalars().all()
+            for row in rows:
+                if row.id not in self._quizzes:
+                    self._quizzes[row.id] = QuizRecord(row.id, row.document_id,
+                                                       [QuizQuestion(**q) for q in row.questions],
+                                                       {k: KeyEntry(**v) for k, v in row.answer_key.items()})
+        except Exception:
+            log.exception("could not load quizzes of %s", doc_id)
+        return await super().asked(doc_id)
 
     async def add_attempt(self, rec: QuizRecord, question_id: str, answer: str, correct: bool | None,
                           feedback: str) -> str:

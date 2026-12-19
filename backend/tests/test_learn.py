@@ -106,8 +106,12 @@ def quiz_tool(store=None, learner=None):
 async def fake_key_verify(lines, kind, problem=None):
     import sympy
 
+    from sympy.parsing.sympy_parser import (convert_xor, implicit_multiplication_application, parse_expr,
+                                            standard_transformations)
+
     def parse(s):
-        return sympy.sympify(s.replace("^", "**").replace("2x", "2*x").replace(")(", ")*("))
+        return parse_expr(s, transformations=standard_transformations + (implicit_multiplication_application,
+                                                                          convert_xor))
 
     ts = []
     for i in range(2, len(lines) + 1):
@@ -291,3 +295,35 @@ def test_calculus_lines_never_reach_the_verifier():
 
     assert verifiable("d/dx(x^3) = 3x^2") == "" and verifiable("f'(x) = 2x") == "" and verifiable("dy/dx = 2x") == ""
     assert verifiable("2x + 3 = 11") == "2x + 3 = 11"
+
+
+async def test_quiz_rejects_repeats_and_never_calls_a_calculus_key_verified():
+    store = QuizStore()
+    await quiz_tool(store).run(MakeQuizInput(questions=[MC]), ctx())
+    reworded = {**MC, "prompt": "Av = λv ise λ'ya ne denir?"}
+    same_answer = {**MC, "prompt": "Bir matrisin vektörü yalnızca ölçeklediği skaler nedir?", "choices": ["özdeğer", "iz", "rank"]}
+    for q in (reworded, same_answer):
+        with pytest.raises(ToolError, match="already got this question"):
+            await quiz_tool(store).run(MakeQuizInput(questions=[q]), ctx())
+    with pytest.raises(ToolError, match="question 2: the student already got"):  # repeat inside one quiz
+        await quiz_tool().run(MakeQuizInput(questions=[CALC, {**CALC, "prompt": "(x+1)² ifadesini açınız."}]), ctx())
+
+    deriv = {**CALC, "prompt": "f(x) = (x+1)³ ise türevi nedir?", "answer": "3x^2+6x+3",
+             "key_steps": ["3(x+1)^2", "3x^2+6x+3"]}
+    r = await quiz_tool().run(MakeQuizInput(questions=[deriv]), ctx())
+    assert "key not verifiable (calculus step)" in r.model_text
+    with pytest.raises(ToolError, match="answer key is wrong"):  # broken algebra after the derivative is still caught
+        await quiz_tool().run(MakeQuizInput(questions=[{**deriv, "key_steps": ["3(x+1)^2", "3x^2+3"],
+                                                        "answer": "3x^2+3"}]), ctx())
+
+
+async def test_grounding_accepts_a_close_quote_and_keeps_the_page_words():
+    from app.tools.doc_source import StubDocumentSource
+    from app.tools.learn import ground
+
+    layout = await StubDocumentSource().page_layout(DOC, 1)
+    assert ground(layout, "The scalar λ is called the eigenvalue of the matrix") == "The scalar λ is called the eigenvalue"
+    assert ground(layout, "λ ifadesine özdeğer denir") is None
+    r = await quiz_tool().run(MakeQuizInput(questions=[{**CALC, "prompt": "f(x) = x³ ise türevi nedir?",
+                                                        "answer": "3x^2", "key_steps": None}]), ctx())
+    assert "not verifiable (calculus step)" in r.model_text  # no key_steps needed for a derivative

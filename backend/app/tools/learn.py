@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.agent.geometry import _norm as _gnorm
 from app.agent.geometry import find_anchor
 from app.agent.ids import command_id
 from app.agent.learning import Learner, observe
@@ -43,6 +44,45 @@ def looks_math(answer: str) -> bool:
     return bool(_MATHY.match(a)) and any(c.isdigit() or c in "=^+-*/√²³" for c in a) and len(a.split()) <= 6
 
 
+CALCULUS_WORDS = re.compile(r"türev|derivative|limit|integral|zincir kural|chain rule|teğet", re.I)
+
+
+def ground(layout, quote: str) -> str | None:
+    """The page's own words for `quote`: its longest run of consecutive page words, if that run covers at
+    least 60% of the quote (and 3 words). PDF text of formulas rarely matches what the model writes, so an
+    exact match would send most questions back."""
+    if layout is None:
+        return None
+    if find_anchor(layout, quote) is not None:
+        return quote
+    need = [_gnorm(t) for t in quote.split() if _gnorm(t)]
+    words = [w.text for w in layout.words]
+    hay = [_gnorm(t) for t in words]
+    best, at = 0, 0
+    for i in range(len(hay)):
+        for j in range(len(need)):
+            k = 0
+            while i + k < len(hay) and j + k < len(need) and hay[i + k] == need[j + k]:
+                k += 1
+            if k > best:
+                best, at = k, i
+    if best >= 3 and best >= 0.6 * len(need):
+        return " ".join(words[at : at + best])
+    return None
+
+
+def _norm_text(s: str) -> str:
+    return " ".join(re.sub(r"[^\w²³√]+", " ", s.casefold()).split())
+
+
+def _repeats(q: QuestionIn, prompt: str, key: KeyEntry) -> bool:
+    """The same question again: near-identical wording, or the same topic with the same answer."""
+    if difflib.SequenceMatcher(None, _norm_text(q.prompt), _norm_text(prompt)).ratio() >= 0.75:
+        return True
+    return (q.topic.casefold() == key.topic.casefold()
+            and _norm_text(q.answer).replace(" ", "") == _norm_text(key.answer).replace(" ", ""))
+
+
 def _similar(a: str, b: str) -> bool:
     a, b = a.casefold().strip(), b.casefold().strip()
     return a != b and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8)
@@ -55,13 +95,14 @@ class QuestionIn(BaseModel):
     answer: str = Field(min_length=1, description="The correct answer (for multiple_choice: one of choices, verbatim)")
     topic: str = Field(min_length=2, description="Short topic name; reuse a name from <learner> when it fits")
     page: int = Field(ge=1, description="The page the question is based on")
-    source_quote: str = Field(min_length=3, description="A short exact phrase (3-12 words) from that page that the "
-                              "question is based on, copied verbatim from the page text")
+    source_quote: str = Field(min_length=3, description="4-10 plain words (not a formula) copied verbatim from "
+                              "that page's text in <document>, which the question is based on")
     difficulty: Difficulty = Field(description="recall: restate a definition or fact; apply: use it on a new case; "
                                    "transfer: combine ideas or explain why")
     key_steps: list[str] | None = Field(
         default=None,
-        description="Required when the answer is computed: algebra steps from the question's expression to the "
+        description="Required when the answer is computed by algebra (optional for derivatives and limits, which "
+        "cannot be verified): algebra steps from the question's expression to the "
         "answer, one per item, plain math (e.g. ['(x+1)^2', 'x^2+2x+1']). Checked by a symbolic verifier, which "
         "does algebra only: write calculus results after differentiating, without d/dx or lim.",
     )
@@ -94,7 +135,8 @@ class MakeQuiz:
         "Show a short quiz (1-3 questions) in the chat panel, based on the student's document. Each question "
         "cites the exact phrase of the page it comes from, has a difficulty that fits the student's mastery of "
         "its topic (weak: recall/apply, strong: apply/transfer), reuses topic names from <learner>, and gives "
-        "verifiable algebra steps when its answer is computed. Questions that break these rules are sent back "
+        "verifiable algebra steps when its answer is computed, and does not repeat a question the student "
+        "already got in this document. Questions that break these rules are sent back "
         "with the reason. The student answers in the quiz card; graded results come back in a new turn. "
         "Never reveal the answers."
     )
@@ -117,7 +159,12 @@ class MakeQuiz:
         """(key_verified, problem). None: not a computed answer, nothing to verify."""
         if not looks_math(q.answer):
             return None, None
+        # The Verifier checks the algebra after the calculus step, never the derivative or limit itself:
+        # such a key is never called verified, and key_steps are optional for it.
+        calculus = bool(CALCULUS_WORDS.search(q.prompt) or CALCULUS.search(q.prompt))
         if not q.key_steps:
+            if calculus:
+                return False, None
             return None, "its answer is computed: give key_steps so the key can be verified"
         steps = [s for s in q.key_steps if s.strip()]
         if steps[-1].replace(" ", "") != q.answer.replace(" ", ""):
@@ -132,18 +179,30 @@ class MakeQuiz:
         bad = [t.i for t in res.transitions if t.status == "not_equivalent"]
         if bad:
             return None, f"key_steps step {bad[0]} does not follow from step {bad[0] - 1}: the answer key is wrong"
-        return all(t.status == "equivalent" for t in res.transitions), None
+        return (not calculus) and all(t.status == "equivalent" for t in res.transitions), None
 
     async def run(self, args: MakeQuizInput, ctx: TurnCtx) -> ToolResult:
         mastery = await self._mastery(ctx.doc_id)
+        asked = await self.quizzes.asked(ctx.doc_id)
         problems: list[str] = []
         checked = []
         for i, q in enumerate(args.questions, start=1):
             # 1. grounded in the document
             layout = await self.docs.page_layout(ctx.doc_id, q.page) if self.docs is not None else None
-            if self.docs is not None and (layout is None or find_anchor(layout, q.source_quote) is None):
-                problems.append(f"question {i}: source_quote was not found on p.{q.page}; copy a short exact "
-                                "phrase from that page's text")
+            if self.docs is not None:
+                found = ground(layout, q.source_quote)
+                if found is None:
+                    problems.append(f"question {i}: source_quote was not found on p.{q.page}; copy 4-10 plain "
+                                    "words (not a formula) from that page's text")
+                else:
+                    q.source_quote = found  # the page's own words, so the quiz turn can highlight them
+            # 5. no repeats, across quizzes or inside this one
+            earlier = [(p, k) for p, k in asked] + [
+                (o.prompt, KeyEntry(o.answer, o.topic)) for o in args.questions[: i - 1]]
+            dup = next((p for p, k in earlier if _repeats(q, p, k)), None)
+            if dup:
+                problems.append(f"question {i}: the student already got this question ({dup[:80]!r}); ask about "
+                                "a different idea, case or page")
             # 3. one name per topic
             same = next((name for k, (name, _, _) in mastery.items() if _similar(k, q.topic)), None)
             if same:
@@ -172,7 +231,8 @@ class MakeQuiz:
                                           page_refs=[q.page]))
             key[qid] = KeyEntry(q.answer, q.topic, q.explanation, q.difficulty, q.page, q.source_quote, verified)
             summary.append(f"{qid}: {q.difficulty}, {q.topic}, p.{q.page}, key "
-                           + {True: "verified", False: "not verifiable", None: "n/a (not computed)"}[verified])
+                           + {True: "verified", False: "not verifiable (calculus step)",
+                              None: "n/a (not computed)"}[verified])
             try:  # SCOPE 4.6: topics are created at quiz generation
                 await self.learner.upsert_topic(ctx.doc_id, q.topic, [q.page])
             except Exception:
