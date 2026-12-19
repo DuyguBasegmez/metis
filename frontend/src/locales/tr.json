@@ -8,6 +8,13 @@
     "signout_button_title": "Çıkış yap ({{email}})",
     "signout_failed_short": "Çıkış yapılamadı"
   },
+  "export": {
+    "button": "PDF indir",
+    "button_title": "Belgeyi üstündeki yazılar, çizimler ve Metis'in notlarıyla birlikte PDF olarak indir",
+    "progress": "Hazırlanıyor… {{done}}/{{total}}",
+    "failed": "PDF oluşturulamadı. Tekrar denemek için tıkla.",
+    "failed_short": "PDF olmadı, tekrar dene"
+  },
   "document": {
     "loading": "Belge yükleniyor…",
     "load_error": "Belge yüklenemedi: {{message}}"
