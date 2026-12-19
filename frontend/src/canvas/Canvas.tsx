@@ -19,7 +19,9 @@ const VIEWPORT_INFO_THROTTLE_MS = 300
 
 function TopRightButtons() {
   const { t } = useTranslation()
-  const historyOpen = useMetis((s) => s.historyOpen)
+  const sidePanel = useMetis((s) => s.sidePanel)
+  const unseen = useMetis((s) => s.decisions.length - s.decisionsSeen)
+  const toggle = (panel: 'history' | 'decisions') => useMetis.getState().setSidePanel(sidePanel === panel ? null : panel)
   const placing = useThreads((s) => s.placing)
   return (
     <div className="canvas-actions">
@@ -37,13 +39,21 @@ function TopRightButtons() {
           else useThreads.getState().setPlacing(true)  // click-to-place; the click attaches nearby marks
         }}
       >
-        {t('ask.button')} <kbd>{t('ask.shortcut')}</kbd>
+        {t('ask.button')} {!sidePanel && <kbd>{t('ask.shortcut')}</kbd>}
       </button>
       <button
-        className={`canvas-action${historyOpen ? ' active' : ''}`}
-        onClick={() => useMetis.getState().setHistoryOpen(!historyOpen)}
+        className={`canvas-action${sidePanel === 'history' ? ' active' : ''}`}
+        onClick={() => toggle('history')}
       >
         {t('history.button')}
+      </button>
+      <button
+        className={`canvas-action${sidePanel === 'decisions' ? ' active' : ''}`}
+        title={t('decisions.button_title')}
+        onClick={() => toggle('decisions')}
+      >
+        {t('decisions.button')}
+        {unseen > 0 && sidePanel !== 'decisions' && <span className="count-badge">{unseen}</span>}
       </button>
     </div>
   )

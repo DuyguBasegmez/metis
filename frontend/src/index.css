@@ -624,3 +624,189 @@ a.canvas-action {
   background: #fff;
   color: #555;
 }
+
+/* Decision log: "Metis neden bunu yaptı?" */
+.count-badge {
+  margin-left: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #4c3fd6;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.decision-intro {
+  margin: 0 16px 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.decision-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 12px 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.decision {
+  background: #fff;
+  border: 1px solid #e3e3e8;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  animation: decision-in 260ms ease-out;
+}
+
+@keyframes decision-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+.decision-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.decision-trigger {
+  color: #444;
+}
+
+.decision-arrow {
+  color: #aaa;
+}
+
+.decision-chosen {
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 10px;
+}
+
+.decision-chosen.choice-silent {
+  background: #f0f0f3;
+  color: #555;
+}
+
+.decision-chosen.choice-offer {
+  background: #e7f1fb;
+  color: #1971c2;
+}
+
+.decision-chosen.choice-acted {
+  background: #ecebfd;
+  color: #4c3fd6;
+}
+
+.decision-chosen.choice-skipped {
+  background: #fff3e0;
+  color: #b35c00;
+}
+
+.decision-time {
+  margin-left: auto;
+  color: #999;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.decision-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.decision-key {
+  color: #888;
+  font-size: 12px;
+  min-width: 70px;
+}
+
+.decision-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.decision-option {
+  font-size: 12px;
+  color: #999;
+  border: 1px dashed #d6d6dc;
+  border-radius: 8px;
+  padding: 0 6px;
+}
+
+.decision-option.chosen {
+  color: #1d1d1f;
+  border: 1px solid #4c3fd6;
+}
+
+.confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.confidence-bar {
+  width: 90px;
+  height: 6px;
+  border-radius: 3px;
+  background: #eee;
+  overflow: hidden;
+}
+
+.confidence-bar > span {
+  display: block;
+  height: 100%;
+  background: #4c3fd6;
+}
+
+.decision-rationale {
+  margin: 6px 0 0;
+  color: #333;
+  line-height: 1.4;
+}
+
+.decision-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tool-chip {
+  font-size: 11px;
+  background: #f4f3ef;
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: #555;
+}
+
+.decision-latency {
+  margin-left: auto;
+  font-size: 11px;
+  color: #999;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Excalidraw's shape library isn't for students; it also crowds the top-right buttons */
+.excalidraw .layer-ui__wrapper__top-right .sidebar-trigger__label-element,
+.excalidraw .layer-ui__wrapper__top-right .default-sidebar-trigger {
+  display: none;
+}

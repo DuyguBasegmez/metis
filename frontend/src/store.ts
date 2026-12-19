@@ -8,6 +8,8 @@ export type ViewportInfo = {
   nearby_count: number
 }
 
+export type SidePanel = 'history' | 'decisions' | null
+
 type MetisState = {
   document: Document | null
   docStatus: 'idle' | 'loading' | 'ready' | 'error'
@@ -16,15 +18,19 @@ type MetisState = {
   lastSavedAt: Date | null
   decisions: DecisionLogEntry[]
   lastRequest: ChatRequest | null
-  historyOpen: boolean
+  sidePanel: SidePanel
+  /** how many decisions existed when the decision panel was last open */
+  decisionsSeen: number
   setDocument: (doc: Document) => void
   setDocError: (message: string) => void
   setDocLoading: () => void
   setViewportInfo: (info: ViewportInfo) => void
   setLastSavedAt: (d: Date) => void
   addDecision: (e: DecisionLogEntry) => void
+  /** history from GET /api/documents/{id}/decisions, merged with what already came live */
+  setDecisions: (list: DecisionLogEntry[]) => void
   setLastRequest: (r: ChatRequest) => void
-  setHistoryOpen: (open: boolean) => void
+  setSidePanel: (panel: SidePanel) => void
 }
 
 export const useMetis = create<MetisState>((set) => ({
@@ -35,13 +41,27 @@ export const useMetis = create<MetisState>((set) => ({
   lastSavedAt: null,
   decisions: [],
   lastRequest: null,
-  historyOpen: false,
+  sidePanel: null,
+  decisionsSeen: 0,
   setDocument: (document) => set({ document, docStatus: 'ready', docError: null }),
   setDocError: (docError) => set({ docStatus: 'error', docError }),
   setDocLoading: () => set({ docStatus: 'loading', docError: null }),
   setViewportInfo: (viewportInfo) => set({ viewportInfo }),
   setLastSavedAt: (lastSavedAt) => set({ lastSavedAt }),
-  addDecision: (e) => set((s) => ({ decisions: [...s.decisions, e] })),
+  addDecision: (e) =>
+    set((s) => {
+      if (s.decisions.some((d) => d.id === e.id)) return {}
+      const decisions = [...s.decisions, e]
+      return { decisions, decisionsSeen: s.sidePanel === 'decisions' ? decisions.length : s.decisionsSeen }
+    }),
+  setDecisions: (list) =>
+    set((s) => {
+      const known = new Set(list.map((d) => d.id))
+      const decisions = [...list, ...s.decisions.filter((d) => !known.has(d.id))].sort((a, b) => a.ts.localeCompare(b.ts))
+      // what happened before the page was opened isn't "new"
+      return { decisions, decisionsSeen: Math.max(s.decisionsSeen, list.length) }
+    }),
   setLastRequest: (lastRequest) => set({ lastRequest }),
-  setHistoryOpen: (historyOpen) => set({ historyOpen }),
+  setSidePanel: (sidePanel) =>
+    set((s) => ({ sidePanel, decisionsSeen: sidePanel === 'decisions' ? s.decisions.length : s.decisionsSeen })),
 }))

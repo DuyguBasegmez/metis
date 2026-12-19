@@ -1,6 +1,6 @@
 // Thin wrappers around the backend API (SCOPE-v2.md section 4.3).
 // In mock mode the same functions read public/mock and localStorage instead.
-import type { ChatRequest, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted } from '../contracts'
+import type { ChatRequest, DecisionLogEntry, Document, DocumentSummary, EventAccepted, MetisEvent, Scene, TurnAccepted } from '../contracts'
 import { IS_MOCK } from '../config'
 
 /** A failed API call. `status` is the HTTP status, 0 when the server could not be reached. */
@@ -98,4 +98,10 @@ export async function postEvent(event: MetisEvent): Promise<EventAccepted> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(event),
   })
+}
+
+/** Past decisions for the "Metis neden bunu yaptı?" panel. The backend keeps them in memory. */
+export function getDecisions(docId: string): Promise<DecisionLogEntry[]> {
+  if (IS_MOCK) return Promise.resolve([])
+  return request(`/api/documents/${encodeURIComponent(docId)}/decisions`)
 }

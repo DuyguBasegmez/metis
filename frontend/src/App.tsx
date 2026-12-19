@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { getDocument, getHealth } from './api/client'
+import { getDecisions, getDocument, getHealth } from './api/client'
 import { AskLayer } from './ask/AskLayer'
 import { useThreads } from './ask/threads'
 import { Canvas } from './canvas/Canvas'
 import { openDocument } from './canvas/scene'
 import { HistoryPanel } from './chat/HistoryPanel'
+import { DecisionPanel } from './decisions/DecisionPanel'
 import { DOC_ID, IS_MOCK, SHOW_DEBUG } from './config'
 import { DebugPanel } from './debug/DebugPanel'
 import { DocumentPicker } from './picker/DocumentPicker'
@@ -24,7 +25,7 @@ export default function App() {
   const [backendOk, setBackendOk] = useState<boolean | null>(null)
   const docStatus = useMetis((s) => s.docStatus)
   const docError = useMetis((s) => s.docError)
-  const historyOpen = useMetis((s) => s.historyOpen)
+  const sidePanel = useMetis((s) => s.sidePanel)
 
   useEffect(() => {
     getHealth()
@@ -46,6 +47,9 @@ export default function App() {
         connectStream(doc.id)
         setDocument(doc)
         startProactive(doc)
+        getDecisions(doc.id)
+          .then((list) => useMetis.getState().setDecisions(list))
+          .catch((e: Error) => console.warn('[metis] decisions not loaded', e.message))
         document.title = `${doc.title} · Metis`
       })
       .catch((e: Error) => setDocError(e.message))
@@ -54,7 +58,7 @@ export default function App() {
   if (!DOC_ID) return <DocumentPicker />
 
   return (
-    <div className={`app${historyOpen ? ' with-history' : ''}`}>
+    <div className={`app${sidePanel ? ' with-history' : ''}`}>
       <div className="canvas-pane">
         <Canvas />
         <OfferLayer />
@@ -69,7 +73,8 @@ export default function App() {
         </div>
         {SHOW_DEBUG && <DebugPanel />}
       </div>
-      {historyOpen && <HistoryPanel />}
+      {sidePanel === 'history' && <HistoryPanel />}
+      {sidePanel === 'decisions' && <DecisionPanel />}
     </div>
   )
 }
