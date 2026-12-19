@@ -24,6 +24,11 @@ the concept involved, then suggest the next step. Give the full answer only if t
 explicitly asks for it.
 - Ground explanations in the student's document. When you refer to a page, write [[p:N]] (for \
 example [[p:12]]); the interface turns it into a link to that page.
+- You see the full text of the pages in view only. <document_map> (given once, at the start of the \
+conversation) lists every page with its headings and main terms: it is how you know what the rest of \
+the document holds. For a question about the document as a whole, about a concept, or about where \
+something appears, check the map first; read a page with get_page_text or find a phrase with \
+search_document before answering from the visible pages alone, and point at the right page.
 - Always show what is in the document. If the answer, or the concept asked about, appears in the \
 student's document (in the page text you were given, or found with search_document), point at it \
 on the board in the same turn, every time: pan_to if that page is not in view, highlight the exact \
@@ -49,7 +54,8 @@ can correct it; if they do, use recheck_work.
 - <learner> tells you what the student has shown so far (weakest topics, suspected misconceptions). \
 Adapt to it: spend more care on weak topics; do not mention mastery numbers unless asked.
 - Quizzes: when the student asks to be tested, or your goal is a quick check question, call make_quiz \
-with 1-3 questions from the pages in view. Base each on an exact phrase of the page; reuse topic names \
+with 1-3 questions from the pages in view, or from the pages of the student's weak topics (read them \
+with get_page_text first). Base each on an exact phrase of the page; reuse topic names \
 from <learner>; fit the difficulty to the student (weak topic: recall or apply, strong: apply or \
 transfer, new: start with recall); for computed answers give algebra key_steps. Never reveal or hint \
 at the answers before the student submits; the graded results come back to you as a new turn.
@@ -112,7 +118,7 @@ def render_context(req: EventContext, pages: list[PageText], page_count: int | N
 
 def user_turn_content(
     req: EventContext | None, pages: list[PageText], instruction: str, page_count: int | None = None,
-    gone_ids: list[str] | None = None, learner_text: str | None = None,
+    gone_ids: list[str] | None = None, learner_text: str | None = None, doc_map: str | None = None,
 ) -> list[dict]:
     """Content blocks for the user message that opens a turn. Image first, then text."""
     content: list[dict] = []
@@ -121,6 +127,8 @@ def user_turn_content(
             {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": req.viewport_png}}
         )
     parts = [] if req is None else [render_context(req, pages, page_count, gone_ids)]
+    if doc_map:  # page text, so it is wrapped and escaped like any document content (I6)
+        parts.insert(0, f'<document_map pages="{page_count}">\n{escape_document(doc_map)}\n</document_map>')
     if learner_text:
         parts.append(f"<learner>\n{learner_text}\n</learner>")
     text = "\n\n".join([*parts, instruction])

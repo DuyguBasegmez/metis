@@ -22,6 +22,7 @@ from pydantic import ValidationError
 
 from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
+from app.agent.doc_map import DocumentMaps
 from app.agent.learning import Learner, learner_context
 from app.agent.llm import LLM
 from app.agent.prompts import SYSTEM_PROMPT, user_turn_content
@@ -110,6 +111,7 @@ class Tutor:
         self.docs = docs
         self.history = history
         self.learner = learner  # None in tests that don't need it
+        self.maps = DocumentMaps(docs)
         self.drawn: dict[str, set[str]] = {}  # doc_id → AI element ids drawn in earlier turns
         self.decisions = decisions
         self.budgets = budgets
@@ -126,12 +128,19 @@ class Tutor:
         pages = await self._visible_pages(ctx.doc_id, req)
         gone = self._gone_marks(ctx.doc_id, req)
         learner_text = await learner_context(self.learner, ctx.doc_id) if self.learner is not None else None
+        doc_map = None
+        if not self._map_given(ctx.doc_id):
+            try:
+                doc_map = await self.maps.get(ctx.doc_id)
+            except Exception:  # the map helps; a turn never fails for it
+                log.exception("could not build the document map of %s", ctx.doc_id)
         self.history.append(
             ctx.doc_id,
             {
                 "role": "user",
                 "content": user_turn_content(
-                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone, learner_text
+                    req, pages, self._instruction(ctx), await self.docs.page_count(ctx.doc_id), gone, learner_text,
+                    doc_map,
                 ),
             },
         )
@@ -264,6 +273,14 @@ class Tutor:
         gone = sorted(drawn - on_board)
         drawn.difference_update(gone)
         return gone
+
+    def _map_given(self, doc_id: str) -> bool:
+        """The map goes into the conversation once; history (also after a restart) shows whether it did."""
+        for m in self.history.messages(doc_id):
+            if m["role"] == "user" and isinstance(m["content"], list):
+                if any(b.get("type") == "text" and "<document_map" in b.get("text", "") for b in m["content"]):
+                    return True
+        return False
 
     async def _visible_pages(self, doc_id: str, req: EventContext | None) -> list[PageText]:
         if req is None:
