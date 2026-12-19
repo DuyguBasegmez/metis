@@ -1,28 +1,32 @@
 # Metis
 
 - **Takım Numarası:** Group 7
-- **Takım Üyeleri:** ...
+- **Takım Üyeleri:** Duygu Basegmez, İlker Uluseri, Sude Toral
 - **Canlı Uygulama URL:** https://group7.gdgoncampusyu.com
-- **Sunum / Slayt Linki (varsa):** ...
+- **Sunum / Slayt Linki (varsa):** [`Metis-Sunum.pptx`](Metis-Sunum.pptx) (repoda)
 
 ## Test / Demo Hesabı
 
-Giriş gerekmiyor.
+Hazır hesap gerekmiyor: giriş ekranında **Kayıt ol** sekmesinden e-posta ve en az 8 karakterlik bir şifreyle hesap açılır. Hesap açmadan arayüzü denemek için `?mock` adresi (örnek bir tur oynatır, gerçek model çağırmaz).
 
 ## Problem ve Çözüm
 
-TODO (2-3 cümle). Taslak: Öğrenciler ders kitabı ve slaytlarla çalışırken sorularını bir yapay zekâya sormak için ekran görüntüsü alıp bağlamı tekrar anlatmak zorunda. Metis'te PDF, el yazısı notlar ve bir AI öğretmen aynı sonsuz tuval üzerinde: AI sayfada ne olduğunu bilir, kitabı vurgular, el yazısıyla not düşer, el yazısı çözümleri sembolik doğrulayıcıyla kontrol eder ve ne zaman yardım edeceğine kendisi karar verir.
+Öğrenciler ders kitabı ve slaytlarla çalışırken sorularını bir yapay zekâya sormak için ekran görüntüsü alıp bağlamı tekrar anlatmak zorunda. Metis'te PDF, el yazısı notlar ve bir AI öğretmen aynı sonsuz tuval üzerinde: AI sayfada ne olduğunu bilir, kitabı vurgular, el yazısıyla not düşer, el yazısı çözümleri sembolik doğrulayıcıyla kontrol eder ve ne zaman yardım edeceğine kendisi karar verir.
 
 ## Agentic Mimari
 
-TODO. See `SCOPE-v2.md` sections 2–3.
+Tek bir karar verici (Tutor) var, önünde hızlı bir karar modeli (Jev) ve iki deterministik bileşen (Verifier, invariant katmanı). Tutor kendi araç döngümüzle Messages API üzerinde çalışır: araçlar canlı tuval durumuna dokunduğu için model ile efektörler arasına kodla yazılmış kurallar koyabiliyoruz. Ayrıntı: `SCOPE-v2.md` bölüm 2–3.
 
-- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude Opus 5.5 (Tutor), Jev (trigger gate)
-- **Agent Araçları (Tools):** ...
+- **Kullanılan LLM Sağlayıcı / Model:** Anthropic Claude (Tutor ve görsel okuma; `MODEL` ile seçilir, varsayılan Claude Opus 5.5, Anthropic API ya da OpenRouter üzerinden), Claude Haiku (pedagojik hafıza özeti), Jev `typesafe/jev-1.16` (proaktif tetikleyici kapısı)
+- **Agent Araçları (Tools):**
+  - *Okuma:* `get_page_text`, `search_document`
+  - *Tuval:* `highlight`, `annotate`, `write_text`, `pan_to`, `erase` (kitabı vurgular, el yazısıyla not düşer, şema çizer, sayfaya götürür)
+  - *Çalışma:* `check_handwritten_work`, `recheck_work` (el yazısı çözüm → SymPy Verifier), `make_quiz`, `study_overview`
+  - *Teşhis:* `record_hypotheses`, `resolve_hypotheses` (öğrencinin hatası hakkında hipotez kurar, ayırt edici soru sorar)
 - **Çok Adımlı Akış:**
-  1. Kullanıcı isteği / davranış olayı alınır -> ...
-  2. Agent ilgili aracı / veriyi çağırır -> ...
-  3. Sonuç doğrulanır ve kullanıcıya sunulur.
+  1. Kullanıcı sorusu (yazılı/sesli, ya da sayfada bir yeri işaretleyerek) veya davranış olayı (sayfada uzun süre kalma, el yazısı bitti, quiz hatası) alınır. Olaylar önce ucuz kurallardan, sonra **Jev**'den geçer: `stay_silent` / `offer_help_softly` / `step_in_now`.
+  2. Tutor bağlamı okur (görünen sayfalar, tuval görüntüsü, öğrenci modeli, öğrencinin nasıl öğrendiğine dair notlar) ve araçları çağırır; çizim komutları SSE ile akar ve tuvalde kalemle çiziliyormuş gibi canlandırılır.
+  3. Sonuç doğrulanır: matematiksel doğruluğa LLM değil Verifier karar verir (kırmızı işaret yalnızca `not_equivalent` ise, I1); tur başına araç/süre/eleman bütçesi (I5); öğrenci modeline kanıtsız yazılmaz (I3). Her karar "Metis bunu neden yaptı?" panelinde gerekçesiyle görünür.
 
 ```
 UI (React + Excalidraw) -> FastAPI -> [Trigger gate: Jev] -> [Tutor: Claude tool loop] -> Tools / Verifier / Postgres
@@ -65,4 +69,7 @@ UI (React + Excalidraw) -> FastAPI -> [Trigger gate: Jev] -> [Tutor: Claude tool
 
 ## Bilinen Kısıtlar (varsa)
 
-...
+- PDF en fazla 20 MB ve 50 sayfa.
+- Sesli soru tarayıcının konuşma tanımasını kullanır (Chrome/Edge'de Türkçe en iyi sonuç).
+- Arayüz Türkçe; arayüz metinleri `frontend/src/locales/` altında.
+- Model çıktısı deterministik değildir; invariant'lar davranışı sınırlar ama her turda aynı çizimi garanti etmez.
