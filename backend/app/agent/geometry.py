@@ -60,7 +60,7 @@ def find_anchor(layout: PageLayout, anchor: str, occurrence: int = 1) -> AnchorM
     for ws in lines.values():
         x0, y0 = min(w.x0 for w in ws), min(w.y0 for w in ws)
         x1, y1 = max(w.x1 for w in ws), max(w.y1 for w in ws)
-        rects.append(Rect(x=layout.canvas_x + x0, y=layout.canvas_y + y0, width=x1 - x0, height=y1 - y0))
+        rects.append(Rect(x=x0, y=y0, width=x1 - x0, height=y1 - y0))  # words are canvas coordinates
     return AnchorMatch(rects=rects, occurrences=len(starts), used=used)
 
 
@@ -131,6 +131,8 @@ def place_in_margin(
 
 def canvas_extents(layouts: list[PageLayout]) -> Rect:
     """Pages plus margin lanes, with slack. The command validator rejects anything outside."""
+    if not layouts:
+        raise ValueError("document has no pages")
     x0 = min(lay.canvas_x for lay in layouts) - EXTENT_SLACK
     y0 = min(lay.canvas_y for lay in layouts) - EXTENT_SLACK
     x1 = max(lay.canvas_x + lay.width for lay in layouts) + MARGIN_GAP + MARGIN_WIDTH + EXTENT_SLACK

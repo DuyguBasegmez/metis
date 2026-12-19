@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import anthropic
 from anthropic.types import Message
 from pydantic import ValidationError
 
@@ -23,7 +24,7 @@ from app.agent.decision_log import DecisionLog
 from app.agent.history import ConversationStore
 from app.agent.llm import LLM
 from app.agent.prompts import SYSTEM_PROMPT, user_turn_content
-from app.agent.turns import TurnCtx
+from app.agent.turns import TurnCtx, TurnError
 from app.contracts.models import ChatRequest, EventContext
 from app.tools.base import Tool, ToolError, tool_schema
 from app.tools.doc_source import DocumentSource, PageText
@@ -165,6 +166,14 @@ class Tutor:
                 # Nothing was appended for this call, so history stays valid.
                 stats.budget_hit = "time"
                 return
+            except anthropic.APIConnectionError as e:
+                log.warning("LLM unreachable: %s", e)
+                raise TurnError("AI'ya şu an ulaşılamıyor (bağlantı sorunu). Lütfen biraz sonra tekrar dene.") from e
+            except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
+                log.error("LLM key rejected: %s", e)
+                raise TurnError("AI şu an kullanılamıyor (anahtar sorunu).") from e
+            except anthropic.RateLimitError as e:
+                raise TurnError("AI şu an çok yoğun. Lütfen birkaç saniye sonra tekrar dene.") from e
             stats.add(msg)
             self.history.append(ctx.doc_id, {"role": "assistant", "content": [b.to_dict() for b in msg.content]})
             tool_uses = [b for b in msg.content if b.type == "tool_use"]

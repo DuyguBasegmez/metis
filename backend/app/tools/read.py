@@ -46,7 +46,9 @@ class SearchDocument:
     name: ClassVar[str] = "search_document"
     description: ClassVar[str] = (
         "Find where a term or phrase appears in the whole document. Returns page numbers with short "
-        "snippets. Use it before saying something is not in the document, and to find the page to show."
+        "snippets. Use it before saying something is not in the document, and to find the page to show. "
+        "Words match by prefix, so search word stems in the document's language (e.g. 'kural' finds "
+        "'kuralı', 'kuralını'); if nothing is found, try a shorter stem or a synonym."
     )
     input_model: ClassVar[type[BaseModel]] = SearchDocumentInput
     status_label: ClassVar[str] = "Dokümanda aranıyor"
@@ -58,12 +60,13 @@ class SearchDocument:
     async def run(self, args: SearchDocumentInput, ctx: TurnCtx) -> ToolResult:
         terms = [t for t in args.query.casefold().split() if t]
         hits: list[str] = []
-        for n in range(1, await self.docs.page_count(ctx.doc_id) + 1):
+        for n in await self.docs.search_pages(ctx.doc_id, args.query):
             page = await self.docs.page_text(ctx.doc_id, n)
-            for line in page.text.splitlines() if page else []:
-                low = line.casefold()
-                if args.query.casefold() in low or all(t in low for t in terms):
-                    hits.append(f"p.{n}: {line.strip()[:160]}")
+            lines = [ln.strip() for ln in (page.text.splitlines() if page else []) if ln.strip()]
+            best = [ln for ln in lines if all(t in ln.casefold() for t in terms)]
+            # the page matched as a whole: fall back to lines with any of the terms
+            best = best or [ln for ln in lines if any(t in ln.casefold() for t in terms)][:2]
+            hits += [f"p.{n}: {ln[:160]}" for ln in best]
         if not hits:
             return ToolResult(model_text=f"No match for {args.query!r} in the document.", label=f"'{args.query}' bulunamadı")
         shown = hits[: self.MAX_HITS]

@@ -1,7 +1,7 @@
 """Owner: B. Process-wide singletons wired together.
 
-With an LLM key configured the real Tutor runs; without one, MockTutor replays the 4.5 example
-so the frontend can still be developed against a live stream.
+LLM key configured → the real Tutor. No key → UnavailableTutor (a clear error, never canned AI
+text), or MockTutor when MOCK_TUTOR=1 for frontend development.
 """
 
 from app.agent.checks import CheckRegistry
@@ -13,9 +13,11 @@ from app.agent.llm import AnthropicLLM, llm_configured
 from app.agent.mock_tutor import MockTutor
 from app.agent.tutor import Tutor
 from app.agent.turns import TurnManager
+from app.agent.unavailable import UnavailableTutor
+from app.config import settings
 from app.tools.base import Tool
 from app.tools.canvas import Annotate, Erase, Highlight, PanTo, WriteText
-from app.tools.doc_source import DocumentSource, StubDocumentSource
+from app.tools.doc_source import DbDocumentSource, DocumentSource
 from app.tools.read import GetPageText, SearchDocument
 
 
@@ -33,14 +35,15 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry) -> list[Tool]:
     ]
 
 
-docs = StubDocumentSource()  # → DB-backed source once C's pages table lands
+docs = DbDocumentSource()
 checks = CheckRegistry()
 history = ConversationStore()
 decisions = DecisionLog(hub)
 
-tutor = (
-    Tutor(AnthropicLLM(), tools=build_tools(docs, checks), docs=docs, history=history, decisions=decisions)
-    if llm_configured()
-    else MockTutor()
-)
+if llm_configured():
+    tutor = Tutor(AnthropicLLM(), tools=build_tools(docs, checks), docs=docs, history=history, decisions=decisions)
+elif settings.mock_tutor:
+    tutor = MockTutor()
+else:
+    tutor = UnavailableTutor()
 turns = TurnManager(hub, tutor, decisions)
