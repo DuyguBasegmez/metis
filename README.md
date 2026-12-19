@@ -166,6 +166,41 @@ Tablo dışı ölçümler (bağlantılar eklendikten sonra, Claude Haiku 5.5 ile
 - **Test kartları** tuvalde kalır; yanlış cevabın yanına Metis el yazısıyla ipucu yazar.
 - **Geçmiş**, **Neden?** (her kararın gerekçesi), **Konular** (hakimiyet, kanıtlar, olası hata nedenleri) yan panelleri.
 - Arayüz Türkçe (`frontend/src/locales/tr.json`).
+- **Landing sayfası**: giriş yapmamış ziyaretçi önce Metis'in ne yaptığını görür; "Ücretsiz başla" kayıt ekranına (`#kayit`), "Hesap açmadan dene" deneme moduna (`?mock`) götürür.
+
+### Kullanılabilirlik: HCI ilkeleri
+
+Arayüz insan-bilgisayar etkileşimi (HCI) ilkeleri gözetilerek tasarlandı. Ortak etkileşim katmanı (`frontend/src/theme.css`) bu kuralları her kontrole aynı şekilde uygular.
+
+**Nielsen'in 10 kullanılabilirlik ilkesi**
+
+| İlke | Metis'te |
+|---|---|
+| Sistem durumunun görünürlüğü | Metis çalışırken ne yaptığını söyler ("Düşünüyor…", "Quiz hazırlanıyor"); çizimler kalemle çiziliyormuş gibi canlanır; test kartı "2/3 cevaplandı", PDF indirme "Hazırlanıyor… 3/12" gösterir. |
+| Sistem ile gerçek dünya arasında uyum | Kitap, kalem, fosforlu kalem ve kenar notu metaforu; Metis el yazısıyla yazar; dil Türkçe ve öğrencinin dili. |
+| Kullanıcı kontrolü ve özgürlüğü | Metis'in önerileri "Şimdi değil" ile geri çevrilir; kapatılan soru kutusu Geçmiş'te kalır; Metis başka sayfaya giderse "↩ Soruya dön"; `Esc` soru kutusunu ve menüleri kapatır; tuvalde geri al. |
+| Tutarlılık ve standartlar | Tek tasarım token seti; bütün açılır pencereler aynı yüzey ve girişle gelir; her düğmede aynı üzerine gelme, basma, odak ve devre dışı durumları. |
+| Hata önleme | Silmeden önce onay; şifre kuralları gönderilmeden kontrol edilir; bir satıra kırmızı işaret yalnızca sembolik doğrulayıcı "eşdeğer değil" derse konur (yanlış alarm yok). |
+| Hatırlamak yerine tanıma | Metis sayfayı görür, öğrenci bağlamı yeniden anlatmaz; cevaplar soru sorulan yerde durur; sayfa referansları tıklanınca o sayfaya götürür. |
+| Esneklik ve kullanım verimliliği | `Shift+Boşluk` imlecin yerinde soru açar, `⌘/Ctrl+Shift+Boşluk` sesli sorar; işaretlenen yer soruya kendiliğinden eklenir; kalem, fare veya klavye. |
+| Estetik ve minimalist tasarım | Sağ üstte tek birincil eylem ("Sor"), tek panel grubu ve bir "daha fazla" menüsü; yardım teklifi ekranı kaplamaz, sayfanın üstünde küçük bir kart olarak çıkar ve görmezden gelinebilir. |
+| Hataları tanıma, teşhis ve düzeltme | Hata mesajları nedenini söyler ("Sunucuya ulaşılamıyor", şifrenin neden reddedildiği); Metis el yazısında ne okuduğunu yazar, öğrenci yanlış okunanı düzeltir; yanlış test cevabında cevap değil ipucu ve sayfa verilir. |
+| Yardım ve dokümantasyon | "Neden?" paneli Metis'in her kararının gerekçesini gösterir; düğmelerin üzerine gelince kısayollar ve ne yaptıkları yazar. |
+
+**Gestalt ilkeleri**
+
+- **Yakınlık:** Soru kutusu sorulan yerde açılır; test kartı soru kutusunun, ipuçları test kartının yanına yerleşir; Metis'in notları ilgili satırın kenarına düşer. Birbirine ait olan yan yana durur (PDF dışa aktarma da bu grupları aynı sayfada tutar).
+- **Benzerlik:** Renk anlamı her yerde aynıdır: kırmızı doğrulanmış hata, turuncu doğrulanamayan adım, mavi not; testte doğru yeşil, yanlış kırmızı. Metis'in yazısı el yazısı fontuyla öğrencinin mürekkebinden ayrılır.
+- **Ortak bölge:** Her soru-cevap konuşması ve her test kendi kartının içindedir.
+- **Süreklilik:** Metis'in okları kenar notunu anlattığı satıra bağlar.
+- **Şekil-zemin:** Kitap sayfası kilitli zemindir; vurgular yarı saydam, açılır pencereler gölgeyle zeminden ayrılır.
+
+**Diğer yasalar ve erişilebilirlik**
+
+- **Fitts yasası:** Tıklanabilir hedefler en az 32 px.
+- **Hick yasası:** Her yüzeyde tek birincil eylem; seçenekler gruplanır, az kullanılanlar "daha fazla" menüsünde.
+- **Doherty eşiği:** Her etkileşime 100 ms içinde görsel geri bildirim, geçişler en fazla 200 ms.
+- **Erişilebilirlik:** Klavye kullanıcıları için görünür odak halkası; sistemde "hareketi azalt" seçiliyse animasyonlar durur; süs niteliğindeki görseller ekran okuyuculardan gizlenir.
 
 ## Teknoloji Yığını ve Sunucu Yayını
 
