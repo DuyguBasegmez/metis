@@ -34,6 +34,21 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 
 ---
 
+## Basılı metin üstündeki işaretler soru sayılıyor (C, branch `c/marked-passage`) ⚠ Sude'nin dosyaları
+
+Sorun (canlıda görüldü): öğrenci "Örnek 1" satırının altını çizip yanına "?" koydu. Bu 3 vuruş `handwriting_block_done` → "3 satırlık el yazısı" sayıldı, Jev %96 ile `check_handwritten_work` seçti, Tutor işaretleri çözüm gibi okumaya çalıştı ve turuncu "doğrulanmadı" koydu.
+- [ ] **`trigger.py` (B):** kapı artık bloğun vuruşlarını sayfanın kelime kutularıyla karşılaştırıyor (`classify_ink`, model yok, sadece geometri):
+  - vuruşların bir kısmı basılı metnin üstünde + metnin dışında en fazla 3 küçük vuruş ("?" = kıvrım + nokta) → **soru**: `step_in_now`, yeni help_kind `explain_marked_passage`. Öğrenci kendisi sorduğu için I4 cooldown'u uygulanmaz. Hedef metni (`marked_goal`) işaretlenen satırları `<document>` içinde (I6) taşır ve "check_handwritten_work çağırma, adım adım açıkla" der.
+  - vuruşların hepsi metnin üstünde (sadece altını çizme/daire) → **işaretleme**: sadece yumuşak teklif ("İşaretlediğin kısmı açıklayayım mı?"), I4 geçerli.
+  - mürekkep boş alanda → eskisi gibi check-my-work.
+  - Alt çizgi, üstündeki ya da içinden geçtiği **tek** satırı, sadece kapsadığı kelimelerle işaretler; daire/kutu içine aldığı kelimeleri.
+  - Karar `precheck`'te, yani Jev'den önce ve deterministik. Karar kaydındaki state'te `event.ink` ve `event.marked_words` var.
+- [ ] **`check.py` (B):** hiçbir satır matematik olarak okunamazsa araç modele "bu muhtemelen çözüm değil, unverified işareti koyma; metin üstündeyse o kısmı açıkla, değilse ne demek istediğini sor" diyor (ikinci savunma hattı).
+- [ ] **Eval:** `trigger_scenarios.json`'a "altını çiz + ?" senaryosu eklenebilir; eklemedim.
+- Test: `uv run pytest tests/test_trigger.py` (4 yeni test).
+
+---
+
 ## Yükleme koruması: PII ve PDF saldırıları (C, branch `c/pdf-guard`)
 
 Contract değişmedi. Her şey ingest'te, worker sürecinde (`app/ingest/guard.py`, `app/ingest/worker.py`).
