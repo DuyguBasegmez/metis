@@ -28,7 +28,10 @@
     "shortcut": "Shift+Boşluk",
     "attached_one": "{{count}} çizim eklendi",
     "attached_other": "{{count}} çizim eklendi",
-    "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek"
+    "attached_title": "Seçtiğin ya da az önce çizdiğin işaretler soruyla birlikte gönderilecek",
+    "return": "Soruya dön",
+    "return_title": "Soruyu sorduğun yere geri dön",
+    "origin_title": "Bu soruyu burada sordun. Tıklarsan cevabıyla birlikte buraya dönersin."
   },
   "history": {
     "button": "Geçmiş",

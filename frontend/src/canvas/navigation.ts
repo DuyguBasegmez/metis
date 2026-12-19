@@ -30,18 +30,44 @@ function animateTo(scrollX: number, scrollY: number, zoom: number) {
   requestAnimationFrame(step)
 }
 
-/** Moves and zooms the view so `rect` fits with some padding (used by `pan_to` and citations). */
-export function panToRect(rect: Rect, padding = 0.1) {
+export type View = { scrollX: number; scrollY: number; zoom: number }
+
+/** The view (scroll and zoom) that fits `rect` with some padding. */
+export function viewForRect(rect: Rect, padding = 0.1): View | null {
   const api = getExcalidrawApi()
-  if (!api) return
+  if (!api) return null
   const { width, height } = api.getAppState()
   const zoom = Math.max(
     MIN_ZOOM,
     Math.min(MAX_ZOOM, Math.min(width / rect.width, height / rect.height) * (1 - 2 * padding)),
   )
-  const scrollX = -rect.x + (width / zoom - rect.width) / 2
-  const scrollY = -rect.y + (height / zoom - rect.height) / 2
-  animateTo(scrollX, scrollY, zoom)
+  return { scrollX: -rect.x + (width / zoom - rect.width) / 2, scrollY: -rect.y + (height / zoom - rect.height) / 2, zoom }
+}
+
+/** Moves and zooms the view so `rect` fits with some padding (used by `pan_to` and citations). */
+export function panToRect(rect: Rect, padding = 0.1) {
+  const v = viewForRect(rect, padding)
+  if (v) animateTo(v.scrollX, v.scrollY, v.zoom)
+}
+
+/** The current view, to come back to it later. */
+export function currentView(): View | null {
+  const api = getExcalidrawApi()
+  if (!api) return null
+  const s = api.getAppState()
+  return { scrollX: s.scrollX, scrollY: s.scrollY, zoom: s.zoom.value }
+}
+
+export function restoreView(v: View) {
+  animateTo(v.scrollX, v.scrollY, v.zoom)
+}
+
+/** The scene area a view shows. */
+export function sceneRectOf(v: View): Rect | null {
+  const api = getExcalidrawApi()
+  if (!api) return null
+  const { width, height } = api.getAppState()
+  return { x: -v.scrollX, y: -v.scrollY, width: width / v.zoom, height: height / v.zoom }
 }
 
 /** Centers the view on a point without changing zoom. */

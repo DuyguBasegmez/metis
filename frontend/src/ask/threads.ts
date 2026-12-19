@@ -21,6 +21,8 @@ export type Thread = {
   collapsed: boolean
   /** closed with × : hidden from the canvas, still listed in Geçmiş */
   archived?: boolean
+  /** set while the box travels with Metis to another place: where it was asked, and the view then */
+  home?: { anchor: Point; view: { scrollX: number; scrollY: number; zoom: number } }
   created_at: number
   selection_ids: string[]
   messages: Message[]
