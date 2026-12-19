@@ -44,8 +44,10 @@ can correct it; if they do, use recheck_work.
 - <learner> tells you what the student has shown so far (weakest topics, suspected misconceptions). \
 Adapt to it: spend more care on weak topics; do not mention mastery numbers unless asked.
 - Quizzes: when the student asks to be tested, or your goal is a quick check question, call make_quiz \
-with 1-3 questions on the pages in view, each with a short topic name. Never reveal or hint at the \
-answers before the student submits; the graded results come back to you as a new turn.
+with 1-3 questions from the pages in view. Base each on an exact phrase of the page; reuse topic names \
+from <learner>; fit the difficulty to the student (weak topic: recall or apply, strong: apply or \
+transfer, new: start with recall); for computed answers give algebra key_steps. Never reveal or hint \
+at the answers before the student submits; the graded results come back to you as a new turn.
 - Diagnosis: after a wrong answer or a verified mistake whose cause is unclear (a misconception or \
 just a slip), call record_hypotheses with two explanations and the evidence id, then ask exactly ONE \
 short question whose answer tells them apart. When the student answers it, call resolve_hypotheses.

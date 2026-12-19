@@ -6,16 +6,21 @@ without evidence (I3). The quiz answer key stays in the QuizStore; the model nev
 
 from __future__ import annotations
 
+import difflib
+import re
 import uuid
 from typing import TYPE_CHECKING, ClassVar, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.agent.geometry import find_anchor
 from app.agent.ids import command_id
 from app.agent.learning import Learner, observe
-from app.agent.quizzes import KeyEntry, QuizRecord, QuizStore
+from app.agent.quizzes import KeyEntry, QuizRecord, QuizStore, Verify
 from app.contracts.models import Quiz, QuizCommand, QuizQuestion, UICommand
 from app.tools.base import ToolError, ToolResult
+from app.tools.check import CALCULUS
+from app.tools.doc_source import DocumentSource
 
 if TYPE_CHECKING:
     from app.agent.turns import TurnCtx
@@ -27,13 +32,39 @@ def _plain(v: str) -> str:
     return v
 
 
+Difficulty = Literal["recall", "apply", "transfer"]
+WEAK, STRONG = 0.5, 0.7  # mastery bounds of the difficulty policy
+_MATHY = re.compile(r"^[0-9a-zA-Z\s+\-*/^().,=√²³πλ]+$")
+
+
+def looks_math(answer: str) -> bool:
+    """A computed answer (numbers, x, operators), as opposed to a word or a sentence."""
+    a = answer.strip()
+    return bool(_MATHY.match(a)) and any(c.isdigit() or c in "=^+-*/√²³" for c in a) and len(a.split()) <= 6
+
+
+def _similar(a: str, b: str) -> bool:
+    a, b = a.casefold().strip(), b.casefold().strip()
+    return a != b and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.8)
+
+
 class QuestionIn(BaseModel):
     kind: Literal["multiple_choice", "short_answer"]
     prompt: str = Field(min_length=3, description="The question, plain Unicode")
     choices: list[str] | None = Field(default=None, description="2-5 options for multiple_choice")
     answer: str = Field(min_length=1, description="The correct answer (for multiple_choice: one of choices, verbatim)")
-    topic: str = Field(min_length=2, description="Short topic name, reused across quizzes (e.g. 'Zincir kuralı')")
-    page_refs: list[int] = Field(default_factory=list, description="Pages the question is about")
+    topic: str = Field(min_length=2, description="Short topic name; reuse a name from <learner> when it fits")
+    page: int = Field(ge=1, description="The page the question is based on")
+    source_quote: str = Field(min_length=3, description="A short exact phrase (3-12 words) from that page that the "
+                              "question is based on, copied verbatim from the page text")
+    difficulty: Difficulty = Field(description="recall: restate a definition or fact; apply: use it on a new case; "
+                                   "transfer: combine ideas or explain why")
+    key_steps: list[str] | None = Field(
+        default=None,
+        description="Required when the answer is computed: algebra steps from the question's expression to the "
+        "answer, one per item, plain math (e.g. ['(x+1)^2', 'x^2+2x+1']). Checked by a symbolic verifier, which "
+        "does algebra only: write calculus results after differentiating, without d/dx or lim.",
+    )
     explanation: str = Field(default="", description="One sentence the grader may use; never shown before grading")
 
     @field_validator("prompt", "answer")
@@ -54,40 +85,103 @@ class QuestionIn(BaseModel):
 
 
 class MakeQuizInput(BaseModel):
-    questions: list[QuestionIn] = Field(min_length=1, max_length=4)
+    questions: list[QuestionIn] = Field(min_length=1, max_length=3)
 
 
 class MakeQuiz:
     name: ClassVar[str] = "make_quiz"
     description: ClassVar[str] = (
-        "Show a short quiz (1-3 questions) in the chat panel on the pages in view. The student answers in "
-        "the quiz card; grading is automatic and the results come back to you in a new turn. Never reveal "
-        "the answers. Use it when the student asks to be tested or your goal is a quick check question."
+        "Show a short quiz (1-3 questions) in the chat panel, based on the student's document. Each question "
+        "cites the exact phrase of the page it comes from, has a difficulty that fits the student's mastery of "
+        "its topic (weak: recall/apply, strong: apply/transfer), reuses topic names from <learner>, and gives "
+        "verifiable algebra steps when its answer is computed. Questions that break these rules are sent back "
+        "with the reason. The student answers in the quiz card; graded results come back in a new turn. "
+        "Never reveal the answers."
     )
     input_model: ClassVar[type[BaseModel]] = MakeQuizInput
     status_label: ClassVar[str] = "Quiz hazırlanıyor"
 
-    def __init__(self, quizzes: QuizStore, learner: Learner) -> None:
-        self.quizzes, self.learner = quizzes, learner
+    def __init__(self, quizzes: QuizStore, learner: Learner, docs: DocumentSource | None = None,
+                 verify: Verify | None = None) -> None:
+        self.quizzes, self.learner, self.docs, self.verify = quizzes, learner, docs, verify
+
+    async def _mastery(self, doc_id: str) -> dict[str, tuple[str, float, int]]:
+        """casefolded topic name → (name, p_mastery, n_obs)."""
+        try:
+            model = await self.learner.learner_summary(doc_id)
+        except Exception:
+            return {}
+        return {t.name.casefold(): (t.name, t.p_mastery, t.n_obs) for t in model.topics}
+
+    async def _check_key(self, q: QuestionIn) -> tuple[bool | None, str | None]:
+        """(key_verified, problem). None: not a computed answer, nothing to verify."""
+        if not looks_math(q.answer):
+            return None, None
+        if not q.key_steps:
+            return None, "its answer is computed: give key_steps so the key can be verified"
+        steps = [s for s in q.key_steps if s.strip()]
+        if steps[-1].replace(" ", "") != q.answer.replace(" ", ""):
+            steps.append(q.answer)
+        if self.verify is None or any(CALCULUS.search(s) for s in steps):
+            return False, None  # cannot verify (no verifier, or calculus notation): allowed, marked unverified
+        kind = "equation" if all("=" in s for s in steps) else "expr"
+        try:
+            res = await self.verify(steps, kind)
+        except Exception:
+            return False, None
+        bad = [t.i for t in res.transitions if t.status == "not_equivalent"]
+        if bad:
+            return None, f"key_steps step {bad[0]} does not follow from step {bad[0] - 1}: the answer key is wrong"
+        return all(t.status == "equivalent" for t in res.transitions), None
 
     async def run(self, args: MakeQuizInput, ctx: TurnCtx) -> ToolResult:
-        quiz_id = f"quiz-{uuid.uuid4().hex[:10]}"
-        questions, key = [], {}
+        mastery = await self._mastery(ctx.doc_id)
+        problems: list[str] = []
+        checked = []
         for i, q in enumerate(args.questions, start=1):
+            # 1. grounded in the document
+            layout = await self.docs.page_layout(ctx.doc_id, q.page) if self.docs is not None else None
+            if self.docs is not None and (layout is None or find_anchor(layout, q.source_quote) is None):
+                problems.append(f"question {i}: source_quote was not found on p.{q.page}; copy a short exact "
+                                "phrase from that page's text")
+            # 3. one name per topic
+            same = next((name for k, (name, _, _) in mastery.items() if _similar(k, q.topic)), None)
+            if same:
+                problems.append(f"question {i}: use the existing topic name {same!r} instead of {q.topic!r}")
+            # 2. difficulty fits mastery
+            known = mastery.get(q.topic.casefold())
+            if known and known[2] > 0:
+                p = known[1]
+                if p < WEAK and q.difficulty == "transfer":
+                    problems.append(f"question {i}: {q.topic!r} is weak ({p:.0%}); ask recall or apply")
+                if p > STRONG and q.difficulty == "recall":
+                    problems.append(f"question {i}: {q.topic!r} is strong ({p:.0%}); ask apply or transfer")
+            # 4. a computed key must hold
+            verified, problem = await self._check_key(q)
+            if problem:
+                problems.append(f"question {i}: {problem}")
+            checked.append(verified)
+        if problems:
+            raise ToolError("Quiz not shown. Fix and call make_quiz again:\n- " + "\n- ".join(problems))
+
+        quiz_id = f"quiz-{uuid.uuid4().hex[:10]}"
+        questions, key, summary = [], {}, []
+        for i, (q, verified) in enumerate(zip(args.questions, checked), start=1):
             qid = f"q{i}"
             questions.append(QuizQuestion(question_id=qid, kind=q.kind, prompt=q.prompt, choices=q.choices,
-                                          page_refs=q.page_refs))
-            key[qid] = KeyEntry(q.answer, q.topic, q.explanation)
+                                          page_refs=[q.page]))
+            key[qid] = KeyEntry(q.answer, q.topic, q.explanation, q.difficulty, q.page, q.source_quote, verified)
+            summary.append(f"{qid}: {q.difficulty}, {q.topic}, p.{q.page}, key "
+                           + {True: "verified", False: "not verifiable", None: "n/a (not computed)"}[verified])
             try:  # SCOPE 4.6: topics are created at quiz generation
-                await self.learner.upsert_topic(ctx.doc_id, q.topic, q.page_refs)
+                await self.learner.upsert_topic(ctx.doc_id, q.topic, [q.page])
             except Exception:
                 pass  # created again when the answer is graded
         await self.quizzes.add(QuizRecord(quiz_id, ctx.doc_id, questions, key))
         cmd = QuizCommand(command_id=command_id(), cmd="quiz", quiz=Quiz(quiz_id=quiz_id, questions=questions))
-        topics = ", ".join(sorted({q.topic for q in args.questions}))
         return ToolResult(
-            model_text=f"Quiz {quiz_id} is on screen ({len(questions)} questions; topics: {topics}). Tell the "
-            "student to answer in the quiz card. Do not reveal or hint at the answers in this turn.",
+            model_text=f"Quiz {quiz_id} is on screen:\n" + "\n".join(summary) + "\nTell the student to answer in "
+            "the quiz card. Do not reveal or hint at the answers in this turn.",
             ui_commands=[UICommand(root=cmd)], label=f"{len(questions)} soruluk quiz hazır", evidence_ref=quiz_id,
         )
 

@@ -46,7 +46,7 @@ def build_tools(docs: DocumentSource, checks: CheckRegistry, blocks: Handwriting
                              learner),
         RecheckWork(checks, verify_steps),
     ] + ([] if learner is None else [
-        MakeQuiz(quizzes or QuizStore(), learner),
+        MakeQuiz(quizzes or QuizStore(), learner, docs, verify_steps),
         RecordHypotheses(learner),
         ResolveHypotheses(learner),
         StudyOverview(learner),

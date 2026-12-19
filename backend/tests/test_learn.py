@@ -89,8 +89,31 @@ async def fake_verify(lines, kind, problem=None):
                         first_error_line=2 if status == "not_equivalent" else None)
 
 
-MC = {"kind": "multiple_choice", "prompt": "f(x)=x² ise f'(x)?", "choices": ["2x", "x", "x²"], "answer": "2x",
-      "topic": "Türev kuralları", "page_refs": [1]}
+MC = {"kind": "multiple_choice", "prompt": "Av = λv ise λ neye denir?", "choices": ["özdeğer", "özvektör", "iz"],
+      "answer": "özdeğer", "topic": "Özdeğerler", "page": 1, "difficulty": "recall",
+      "source_quote": "The scalar λ is called the eigenvalue"}
+CALC = {"kind": "short_answer", "prompt": "(x+1)² ifadesini aç.", "answer": "x^2+2x+1", "topic": "Cebir",
+        "page": 1, "difficulty": "apply", "source_quote": "Let A be an n x n matrix",
+        "key_steps": ["(x+1)^2", "(x+1)(x+1)", "x^2+2x+1"]}
+
+
+def quiz_tool(store=None, learner=None):
+    from app.tools.doc_source import StubDocumentSource
+
+    return MakeQuiz(store or QuizStore(), learner or FakeLearner(), StubDocumentSource(), fake_key_verify)
+
+
+async def fake_key_verify(lines, kind, problem=None):
+    import sympy
+
+    def parse(s):
+        return sympy.sympify(s.replace("^", "**").replace("2x", "2*x").replace(")(", ")*("))
+
+    ts = []
+    for i in range(2, len(lines) + 1):
+        ok = sympy.simplify(parse(lines[i - 2]) - parse(lines[i - 1])) == 0
+        ts.append(Transition(i=i, status="equivalent" if ok else "not_equivalent", method="symbolic"))
+    return VerifyResult(transitions=ts, first_error_line=next((t.i for t in ts if t.status == "not_equivalent"), None))
 
 
 # ---------------------------------------------------------------- I3
@@ -104,20 +127,42 @@ async def test_observe_needs_evidence_ref():
 
 async def test_make_quiz_shows_questions_but_keeps_answers_on_server():
     store, learner = QuizStore(), FakeLearner()
-    r = await MakeQuiz(store, learner).run(MakeQuizInput(questions=[MC]), ctx())
+    r = await quiz_tool(store, learner).run(MakeQuizInput(questions=[MC, CALC]), ctx())
     cmd = r.ui_commands[0].root
-    assert cmd.cmd == "quiz" and cmd.quiz.questions[0].choices == ["2x", "x", "x²"]
-    assert "2x" not in cmd.model_dump_json().replace('"2x"', "")  # only as a choice, never as a key
-    assert "answer" not in cmd.quiz.questions[0].model_dump()
+    assert cmd.cmd == "quiz" and cmd.quiz.questions[0].choices == ["özdeğer", "özvektör", "iz"]
+    assert "x^2+2x+1" not in cmd.model_dump_json() and "answer" not in cmd.quiz.questions[0].model_dump()
     rec = await store.get(cmd.quiz.quiz_id)
-    assert rec.key["q1"].answer == "2x" and learner.topics  # topic created at generation
+    assert rec.key["q1"].answer == "özdeğer" and rec.key["q1"].key_verified is None  # a word: nothing to verify
+    assert rec.key["q2"].key_verified is True and rec.key["q2"].source_page == 1
+    assert "q2: apply, Cebir, p.1, key verified" in r.model_text and learner.topics
+
+
+async def test_quiz_rejects_ungrounded_wrong_key_bad_difficulty_and_duplicate_topic():
+    learner = FakeLearner()
+    for _ in range(2):  # Özdeğerler: two wrong answers -> weak
+        await observe(learner, DOC, "Özdeğerler", [1], "quiz", "att-x", False)
+    bad = [
+        {**MC, "source_quote": "this sentence is not on the page", "difficulty": "apply"},
+        {**CALC, "key_steps": ["(x+1)^2", "x^2+1"], "answer": "x^2+1"},
+        {**MC, "difficulty": "transfer"},
+    ]
+    with pytest.raises(ToolError) as e:
+        await quiz_tool(learner=learner).run(MakeQuizInput(questions=bad), ctx())
+    msg = str(e.value)
+    assert "question 1: source_quote was not found" in msg
+    assert "question 2: key_steps step 2 does not follow" in msg
+    assert "question 3: 'Özdeğerler' is weak" in msg
+    with pytest.raises(ToolError, match="existing topic name 'Özdeğerler'"):
+        await quiz_tool(learner=learner).run(MakeQuizInput(questions=[{**MC, "topic": "Özdeğer"}]), ctx())
+    with pytest.raises(ToolError, match="give key_steps"):
+        await quiz_tool().run(MakeQuizInput(questions=[{**CALC, "key_steps": None}]), ctx())
 
 
 def test_quiz_input_validation():
     with pytest.raises(ValueError, match="one of the choices"):
-        MakeQuizInput(questions=[{**MC, "answer": "3x"}])
+        MakeQuizInput(questions=[{**MC, "answer": "determinant"}])
     with pytest.raises(ValueError, match="LaTeX"):
-        MakeQuizInput(questions=[{**MC, "prompt": "$f'(x)$ nedir?"}])
+        MakeQuizInput(questions=[{**MC, "prompt": "$\\lambda$ nedir?"}])
 
 
 async def test_grading_exact_verifier_llm_and_ungraded():
@@ -239,3 +284,10 @@ async def test_tutor_turn_carries_learner_block():
     await turns.drain()
     sent = history.messages(DOC)[0]["content"][-1]["text"]
     assert "<learner>" in sent and "Özdeğerler" in sent
+
+
+def test_calculus_lines_never_reach_the_verifier():
+    from app.tools.check import verifiable
+
+    assert verifiable("d/dx(x^3) = 3x^2") == "" and verifiable("f'(x) = 2x") == "" and verifiable("dy/dx = 2x") == ""
+    assert verifiable("2x + 3 = 11") == "2x + 3 = 11"

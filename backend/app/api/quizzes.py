@@ -44,14 +44,15 @@ async def answer_quiz(
         if g.correct is not None:
             try:
                 obs = await observe(learner, rec.doc_id, key.topic, q.page_refs, "quiz", attempt_id, g.correct,
-                                    f"quiz: {q.prompt[:120]} | answered {a.answer[:60]!r}")
+                                    f"quiz ({key.difficulty or '?'}): {q.prompt[:120]} | answered {a.answer[:60]!r}")
                 evidence_id = obs.evidence_id
             except Exception:
                 log.exception("could not record quiz evidence for %s", attempt_id)
         results.append(QuizQuestionResult(question_id=q.question_id, attempt_id=attempt_id, correct=bool(g.correct),
                                           feedback=g.feedback, page_refs=q.page_refs))
         graded.append({"question_id": q.question_id, "prompt": q.prompt, "topic": key.topic, "answer": a.answer,
-                       "correct": g.correct, "feedback": g.feedback, "evidence_id": evidence_id})
+                       "correct": g.correct, "feedback": g.feedback, "evidence_id": evidence_id,
+                       "source": f"p.{key.source_page}: {key.source_quote!r}" if key.source_quote else None})
     page = next((p for q in rec.questions for p in q.page_refs), None)
     await gate.quiz_answered(rec.doc_id, page, graded)
     return QuizResult(results=results)

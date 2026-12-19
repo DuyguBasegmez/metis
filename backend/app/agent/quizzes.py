@@ -34,6 +34,10 @@ class KeyEntry:
     answer: str
     topic: str
     explanation: str = ""
+    difficulty: str = ""
+    source_page: int | None = None
+    source_quote: str = ""
+    key_verified: bool | None = None  # True: Verifier checked the key steps; None: not a computed answer
 
 
 @dataclass

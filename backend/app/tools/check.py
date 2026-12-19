@@ -9,6 +9,7 @@ Truth comes only from the Verifier; the model gets statuses, not opinions.
 
 from __future__ import annotations
 
+import re
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Awaitable, Callable, ClassVar
@@ -67,6 +68,17 @@ class _Source:
 
 def _inside(r: Rect, v: Rect) -> bool:
     return v.x <= r.x and v.y <= r.y and r.x + r.width <= v.x + v.width and r.y + r.height <= v.y + v.height
+
+
+# The Verifier checks algebra. It cannot read calculus notation, and it reads "d/dx(x^3)" as d/d·x·x^3,
+# which makes a correct derivative step look not_equivalent. Such lines go to it as unreadable (blank),
+# so they can be orange ("could not verify") but never red (I1).
+CALCULUS = re.compile(r"d\s*/\s*d[a-z]|\bdiff\b|\blim|∫|\bint\b|integral|Derivative|[a-zA-Z]'\s*\(|[a-zA-Z]′|dy|dx", re.I)
+
+
+def verifiable(line: str) -> str:
+    """The line as sent to the Verifier: blank when it is unreadable or uses calculus notation."""
+    return "" if line == "?" or CALCULUS.search(line) else line
 
 
 def _verify_kind(lines: list[str]) -> str:
@@ -188,7 +200,7 @@ class CheckHandwrittenWork:
             raise ToolError(f"Could not cut the handwriting out of the screenshot: {e}.") from e
         lines = await self.transcribe(image, len(rects))
         kind = _verify_kind(lines)
-        result = await self.verify([ln if ln != "?" else "" for ln in lines], kind, problem=args.problem)
+        result = await self.verify([verifiable(ln) for ln in lines], kind, problem=args.problem)
         rec = await _record(self.checks, ctx, None, rects, lines, result, args.problem)
         n_err = sum(1 for s in rec.line_status.values() if s == "not_equivalent")
         label = f"{len(lines)} satır kontrol edildi" + (f", {n_err} hata" if n_err else ", hata yok")
@@ -229,7 +241,7 @@ class RecheckWork:
                 raise ToolError(f"Check {args.check_id} has lines 1..{len(lines)}.")
             lines[c.line_idx - 1] = c.text.strip()
         kind = _verify_kind(lines)
-        result = await self.verify(lines, kind, problem=old.problem)
+        result = await self.verify([verifiable(ln) for ln in lines], kind, problem=old.problem)
         rec = await _record(self.checks, ctx, old.page, old.line_rects, lines, result, old.problem)
         return ToolResult(model_text=_report(rec, result, kind), label="Düzeltmeyle tekrar kontrol edildi",
                           evidence_ref=rec.check_id)

@@ -392,12 +392,13 @@ class TriggerGate:
             f"- {g['question_id']} ({g['topic']}): {g['prompt']} | student: {g['answer']!r} | "
             + ("right" if g["correct"] else "WRONG" if g["correct"] is False else "not graded")
             + (f" | evidence {g['evidence_id']}" if g.get("evidence_id") else "")
+            + (f" | source {g['source']}" if g.get("source") else "")
             for g in graded
         )
         goal = (
             "The student just submitted the quiz; the quiz card already shows right/wrong. Results:\n" + rows
-            + "\nFor each wrong answer, give the first rung of the hint ladder (do not reveal the answer) and point "
-            "at the relevant page. If it is unclear whether a wrong answer is a misconception or a slip, call "
+            + "\nFor each wrong answer, give the first rung of the hint ladder (do not reveal the answer) and "
+            "highlight its source phrase on the page. If it is unclear whether a wrong answer is a misconception or a slip, call "
             "record_hypotheses with its evidence id and ask ONE discriminating question."
         )
         self.turns.start(doc_id, "quiz", goal=goal)
