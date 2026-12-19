@@ -25,6 +25,7 @@ class CheckRecord:
     line_rects: list[Rect]  # index 0 = line 1
     transcription: list[str]
     line_status: dict[int, LineStatus] = field(default_factory=dict)  # 1-based line → status
+    problem: str | None = None  # when given, line_status[1] is problem → line 1
 
     def rect(self, line_idx: int) -> Rect | None:
         return self.line_rects[line_idx - 1] if 1 <= line_idx <= len(self.line_rects) else None
@@ -35,8 +36,9 @@ class CheckRegistry:
         self._checks: dict[str, CheckRecord] = {}
 
     def add(self, doc_id: str, page: int | None, line_rects: list[Rect], transcription: list[str],
-            line_status: dict[int, LineStatus]) -> CheckRecord:
-        rec = CheckRecord(f"chk-{uuid.uuid4().hex[:8]}", doc_id, page, line_rects, transcription, line_status)
+            line_status: dict[int, LineStatus], problem: str | None = None) -> CheckRecord:
+        rec = CheckRecord(f"chk-{uuid.uuid4().hex[:8]}", doc_id, page, line_rects, transcription, line_status,
+                          problem)
         self._checks[rec.check_id] = rec
         return rec
 

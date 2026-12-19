@@ -22,7 +22,7 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 ## B (Sude): agent core
 
 ### Contract farkları (C tarafı kararlaştırdı, B'nin onayı gerekiyor)
-- [ ] **Learner ve verifier fonksiyonları `async`.** İmzalar §4.6.1 / §4.8 ile aynı, sadece `await` ile çağrılıyor.
+- [x] **Learner ve verifier fonksiyonları `async`.** (Sude onayladı) İmzalar §4.6.1 / §4.8 ile aynı, sadece `await` ile çağrılıyor.
   ```python
   from app import learner
   from app.verifier import verify_steps
@@ -30,7 +30,7 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
   res = await verify_steps(["2x + 3 = 7", "2x = 4", "x = 3"], "equation")
   ```
   Sebep: DB async SQLAlchemy, verifier ayrı süreçte çalışıyor. Sync olsaydı event loop'u bloklardı.
-- [ ] **Verifier numaralandırması 1-based** (§4.8 bunu belirtmiyordu).
+- [x] **Verifier numaralandırması 1-based** (Sude onayladı) (§4.8 bunu belirtmiyordu).
   - `transitions[k].i = i` → "satır i, bir önceki satırla karşılaştırıldı" (i = 2..n)
   - `first_error_line` (eski adı `first_error_idx`, merge sırasında yeniden adlandırıldı) → ilk `not_equivalent` satırın 1-based numarası, yoksa `None`
   - Check-my-work'teki satır numaralarıyla (1..n) aynı, yani `annotate` doğrudan bu numaranın rect'ini hedefleyebilir.
@@ -38,9 +38,13 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
   Diagnostic soru cevaplandıktan sonra hipotezi kapatmak için. I3 gereği evidence zorunlu.
 - [ ] **Yardımcı fonksiyon (ekleme):** `await learner.topic_evidence(topic_id)` bir konunun son kanıtlarını döner. "Ne çalışmalıyım?" cevabında kanıt göstermek için.
 - [ ] **Hatalar:** hatalı girdi `learner.LearnerError` (ValueError) fırlatır. Mesajını modele tool hatası olarak dönebilirsin. Kanıtsız yazma (I3) da bu hatayı verir.
+- [x] **`problem` parametresi eklendi** (branch `c/verifier-problem-docsource`): `verify_steps(lines, kind, problem=None)`. Problem verilirse `i = 1` = problem → 1. satır. Problemdeki talimat sözcükleri ("Çöz:", "Solve", "Find x if") parser'a gitmez, yani 1. satır asla bu yüzden kırmızı olmaz. `unparsed` adımlarda `method = None`.
+- [x] **Okunamayan satırdan sonraki adım:** en son okunabilen satırla karşılaştırılır; `equivalent` dönebilir ama asla `not_equivalent` dönmez (`unparsed`'a çevrilir). Bu davranış kalıyor; **SCOPE metnini Sude düzeltecek.**
 - [ ] **`verify_steps` asla exception fırlatmaz.** Timeout (3 sn) veya çökme olursa ilgili adımlar `unparsed` döner. Atlanan (okunamayan) bir satırdan sonraki satır asla `not_equivalent` olmaz (I1 güvencesi).
 
 ### Kullanabileceğin hazır şeyler
+- [x] **`PgDocumentSource`** (`app/ingest/doc_source.py`): `DocumentSource` protokolünü `pages` tablosu üzerinden uygular, belge başına önbellekli. **`runtime.py`'de geçişi C yaptı** (Duygu'nun onayıyla, tek satır): agent artık yüklenen PDF'i okuyor. `StubDocumentSource` testler için duruyor.
+- [ ] **`test_chat_api` testleri DB istiyor:** uygulama açılışında (`lifespan`) tablolar oluşturulduğu için DB yoksa bu 3 test düşüyor. Yerel Postgres ile 53/53 geçiyor. İstersen testlerde lifespan'i atlayan bir fixture ekleyebiliriz.
 - [ ] `app.ingest.service.canvas_words(page_row)` PDF koordinatlarını tuval koordinatına çeviren tek ortak fonksiyon. Anchor-text → rect için bunu kullan, PDF hesabını tekrar yazma.
 - [ ] `app.ingest.service.get_pages(session, doc_id)`, `page_rect(page)` da hazır.
 - [ ] `pages.tsv` (Postgres `simple` tsvector) `search_document` için hazır: `where tsv @@ plainto_tsquery('simple', :q)`.
@@ -48,7 +52,7 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 ### `main.py` (ortak dosya) değişiklikleri
 - [ ] `lifespan` eklendi: açılışta `Base.metadata.create_all` (migration yok) ve verifier ısınması. **Kendi tablolarını `Base`'e kaydedip modülü `main.py`'de import etmen yeterli** (bkz. `_ingest_tables` satırı).
 - [ ] `RateLimitMiddleware`: IP başına `/api/chat` 20/dk, `/api/events` 120/dk, `/api/quizzes/*` 60/dk, upload 10/10 dk. Demo sırasında takılırsa `app/ratelimit.py` içindeki `LIMITS`.
-- [ ] FastAPI'nin 422 doğrulama hataları da `{"error": {...}}` şeklinde dönüyor.
+- [x] FastAPI'nin 422 doğrulama hataları da `{"error": {...}}` şeklinde dönüyor. (Sude onayladı)
 
 ### Eval hook'ları (B'den istek)
 `backend/app/agent/eval_hooks.py` dosyasında şu async fonksiyonlar (hepsi opsiyonel, imzalar `backend/eval/hooks.py` içinde):
@@ -102,6 +106,8 @@ Bir maddeyi konuştuktan sonra ✅ koyalım.
 ### Deploy
 - `./deploy/deploy.sh` → dosyaları kopyalar, yeniden build eder, health check yapar. (SSH anahtarı gerekir.)
 - Loglar: `ssh root@group7.gdgoncampusyu.com "cd /opt/metis && docker compose logs --tail 100 backend"`
+- [ ] **Sponsor anahtarı gelene kadar OpenRouter** (Sude'nin önerisi, kod değişmez): sunucudaki `.env`'e `OPENROUTER_API_KEY=...` ve `MODEL=anthropic/claude-haiku-5.5`. Bunun işe yaraması için main'in canlıya alınmış olması gerekir.
+- [ ] **Sponsor anahtarı (`LLM_API_KEY`) hangi base URL'i istiyor?** Organizasyona sorulacak (Duygu), cevabı Sude `config.py`'ye ekleyecek.
 - [ ] **ANTHROPIC_API_KEY sunucudaki `.env`'e eklenecek** (Duygu): `ssh root@group7.gdgoncampusyu.com`, sonra `nano /opt/metis/.env`, sonra `cd /opt/metis && docker compose up -d backend`. Anahtar repoya/chat'e yazılmaz.
 
 ### Güvenlik kararları (SCOPE'tan farklı olanlar)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import os
 import sys
 from pathlib import Path
@@ -122,13 +123,18 @@ class VerifierPool:
         w = await self._acquire()
         self._release(w)
 
-    async def verify(self, lines: list[str], kind: str, timeout: float = TIMEOUT_S) -> VerifyResult:
+    async def verify(self, lines: list[str], kind: str, problem: str | None = None,
+                     timeout: float = TIMEOUT_S) -> VerifyResult:
         lines = [str(x) for x in lines][:MAX_LINES]
         kind = kind if kind in ("expr", "equation") else "expr"
+        # With a problem, it becomes line 0 so that line 1 is checked too: worker step j (1-based over the
+        # sent list, j >= 2) arrives at student line j - 1. Without one, worker step j is line j.
+        offset = 1 if problem else 0
+        sent = ([_problem_math(problem)] if problem else []) + lines
         w = await self._acquire()
         deadline = asyncio.get_running_loop().time() + timeout
         try:
-            got, finished = await w.run(lines, kind, deadline)
+            got, finished = await w.run(sent, kind, deadline)
         except Exception:
             got, finished = [], False
         if not finished:
@@ -143,11 +149,8 @@ class VerifierPool:
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
 
-        by_i = {t["i"]: t for t in got}
-        transitions = [
-            Transition(**by_i[i]) if i in by_i else Transition(i=i, status="unparsed", method="symbolic")
-            for i in range(2, len(lines) + 1)
-        ]
+        by_i = {t["i"] - offset: t for t in got}
+        transitions = [_transition(i, by_i.get(i)) for i in range(2 - offset, len(lines) + 1)]
         first = next((t.i for t in transitions if t.status == "not_equivalent"), None)
         return VerifyResult(transitions=transitions, first_error_line=first)
 
@@ -164,22 +167,52 @@ class VerifierPool:
         self._all.clear()
 
 
+def _transition(i: int, raw: dict | None) -> Transition:
+    if raw is None or raw.get("status") == "unparsed":
+        return Transition(i=i, status="unparsed", method=None)
+    return Transition(i=i, status=raw["status"], method=raw.get("method"))
+
+
+_MATH_WORDS = {"sin", "cos", "tan", "cot", "sec", "csc", "asin", "acos", "atan", "arcsin", "arccos", "arctan",
+               "sinh", "cosh", "tanh", "exp", "log", "ln", "sqrt", "abs", "pi"}
+
+
+def _problem_math(problem: str) -> str:
+    """'Çöz: 2x + 3 = 11' / 'Find x if 2x + 3 = 11' -> '2x + 3 = 11'.
+
+    Words (2+ letters, not a math function) are instructions, not math: if they reached the parser as
+    letter-by-letter variables, line 1 could be marked red for nothing (I1). So we keep only what comes
+    after the last such word. Anything that is still not math is simply unparsed (orange).
+    """
+    text = problem.rsplit(":", 1)[-1]
+    words = [m for m in re.finditer(r"[^\W\d_]{2,}", text) if m.group(0).lower() not in _MATH_WORDS]
+    if not words:
+        return text.strip(" .,;")
+    after = text[words[-1].end():].strip(" .,;")
+    # "sqrt(x+3) = x - 3 denklemini çözünüz": the math comes before the words
+    return after if after else text[:words[0].start()].strip(" .,;")
+
+
 _pool = VerifierPool()
 
 
-async def verify_steps(lines: list[str], kind: Literal["expr", "equation"]) -> VerifyResult:
+async def verify_steps(
+    lines: list[str], kind: Literal["expr", "equation"], problem: str | None = None
+) -> VerifyResult:
     """Check each step of a handwritten derivation (SCOPE-v2.md 4.8). Never raises.
 
-    Line numbers are 1-based. transitions[k].i = i means "line i compared with the line before it",
-    so i runs 2..n. first_error_line is the 1-based line number of the first `not_equivalent` line, or None.
-    Only `not_equivalent` may become a red mark (I1); `unparsed` means "could not verify" (orange).
+    Line numbers are 1-based. transitions[k].i = i is the step that arrives at line i: i = 1 is
+    problem -> line 1 (only when a problem is given), i = k >= 2 is line k-1 -> line k.
+    first_error_line is the 1-based line of the first `not_equivalent` step, or None.
+    Only `not_equivalent` may become a red mark (I1); `unparsed` means "could not verify" (orange),
+    with method None. A step that had to skip an unreadable line is never `not_equivalent`.
     """
     try:
-        return await _pool.verify(lines, kind)
+        return await _pool.verify(lines, kind, problem)
     except Exception:
         n = len(lines[:MAX_LINES])
         return VerifyResult(
-            transitions=[Transition(i=i, status="unparsed", method="symbolic") for i in range(2, n + 1)],
+            transitions=[Transition(i=i, status="unparsed", method=None) for i in range(1 if problem else 2, n + 1)],
             first_error_line=None,
         )
 

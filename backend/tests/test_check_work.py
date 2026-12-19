@@ -54,10 +54,10 @@ class FakeVision:
         return list(self.lines)[:n]
 
 
-async def fake_verify(lines, kind):
-    # line 3 wrong whenever it reads x = 4; everything else equivalent
+async def fake_verify(lines, kind, problem=None):
+    # line 3 wrong whenever it reads x = 4; everything else equivalent; with a problem, i = 1 is checked
     ts = [Transition(i=i, status="not_equivalent" if lines[i - 1].replace(" ", "") == "x=4" else "equivalent",
-                     method="symbolic") for i in range(2, len(lines) + 1)]
+                     method="symbolic") for i in range(1 if problem else 2, len(lines) + 1)]
     first = next((t.i for t in ts if t.status == "not_equivalent"), None)
     return VerifyResult(transitions=ts, first_error_line=first)
 
@@ -139,6 +139,16 @@ async def test_recheck_applies_correction_and_returns_new_check():
     assert rec2.check_id != r.evidence_ref and rec2.transcription[2] == "x = 3"
     assert "not_equivalent" not in rec2.line_status.values()
     assert rec2.line_rects == checks.get(DOC, r.evidence_ref).line_rects
+
+
+async def test_problem_checks_line_one_and_survives_recheck():
+    checks = CheckRegistry()
+    r = await tool(FakeVision(["2x + 3 = 9", "2x = 6", "x = 4"]), checks).run(
+        CheckWorkInput(problem="2x + 3 = 9"), c := ctx(strokes()))
+    assert 1 in checks.get(DOC, r.evidence_ref).line_status and "Problem" in r.model_text
+    r2 = await RecheckWork(checks, fake_verify).run(
+        RecheckInput(check_id=r.evidence_ref, corrections=[{"line_idx": 3, "text": "x = 3"}]), c)
+    assert 1 in checks.get(DOC, r2.evidence_ref).line_status
 
 
 # ---------------------------------------------------------------- events API

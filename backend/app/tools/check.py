@@ -23,7 +23,7 @@ from app.tools.base import ToolError, ToolResult
 if TYPE_CHECKING:
     from app.agent.turns import TurnCtx
 
-Verify = Callable[[list[str], str], Awaitable[VerifyResult]]
+Verify = Callable[..., Awaitable[VerifyResult]]  # verify_steps(lines, kind, problem=None)
 Transcribe = Callable[[bytes, int | None], Awaitable[list[str]]]
 
 BLOCK_MAX_AGE_S = 15 * 60
@@ -73,10 +73,13 @@ def _verify_kind(lines: list[str]) -> str:
 
 
 def _report(rec: CheckRecord, result: VerifyResult, kind: str) -> str:
-    rows = [f"check_id: {rec.check_id} ({kind}, {len(rec.transcription)} lines)", "Lines as read and verified:"]
+    rows = [f"check_id: {rec.check_id} ({kind}, {len(rec.transcription)} lines)"]
+    if rec.problem:
+        rows.append(f"Problem (line 1 is checked against it): {rec.problem}")
+    rows.append("Lines as read and verified:")
     for i, line in enumerate(rec.transcription, start=1):
         status = rec.line_status.get(i)
-        verdict = STATUS_TEXT[status] if status else "starting line (not checked)"
+        verdict = STATUS_TEXT[status] if status else "starting line (not checked; no problem given)"
         rows.append(f"{i}. {line}    → {verdict}")
     rows.append(f"first_error_line: {result.first_error_line}")
     rows.append(
@@ -89,9 +92,9 @@ def _report(rec: CheckRecord, result: VerifyResult, kind: str) -> str:
 
 
 def _record(checks: CheckRegistry, ctx: TurnCtx, page: int | None, rects: list[Rect], lines: list[str],
-            result: VerifyResult) -> CheckRecord:
+            result: VerifyResult, problem: str | None) -> CheckRecord:
     status = {t.i: t.status for t in result.transitions}
-    return checks.add(ctx.doc_id, page, rects, lines, status)
+    return checks.add(ctx.doc_id, page, rects, lines, status, problem)
 
 
 class CheckWorkInput(BaseModel):
@@ -99,6 +102,11 @@ class CheckWorkInput(BaseModel):
         default=None,
         description="The student's elements that form the solution. Leave empty to use what the student "
         "selected, or else their latest handwriting block, or else their handwriting in view.",
+    )
+    problem: str | None = Field(
+        default=None,
+        description="If the student is solving a problem from the document, the problem's math as written "
+        "there (e.g. '2x + 3 = 11'), so that line 1 is checked against it too. Omit if unsure.",
     )
 
 
@@ -158,8 +166,8 @@ class CheckHandwrittenWork:
             raise ToolError(f"Could not cut the handwriting out of the screenshot: {e}.") from e
         lines = await self.transcribe(image, len(rects))
         kind = _verify_kind(lines)
-        result = await self.verify([ln if ln != "?" else "" for ln in lines], kind)
-        rec = _record(self.checks, ctx, None, rects, lines, result)
+        result = await self.verify([ln if ln != "?" else "" for ln in lines], kind, problem=args.problem)
+        rec = _record(self.checks, ctx, None, rects, lines, result, args.problem)
         n_err = sum(1 for s in rec.line_status.values() if s == "not_equivalent")
         label = f"{len(lines)} satır kontrol edildi" + (f", {n_err} hata" if n_err else ", hata yok")
         return ToolResult(model_text=f"Source: {src.how}.\n" + _report(rec, result, kind), label=label,
@@ -198,7 +206,7 @@ class RecheckWork:
                 raise ToolError(f"Check {args.check_id} has lines 1..{len(lines)}.")
             lines[c.line_idx - 1] = c.text.strip()
         kind = _verify_kind(lines)
-        result = await self.verify(lines, kind)
-        rec = _record(self.checks, ctx, old.page, old.line_rects, lines, result)
+        result = await self.verify(lines, kind, problem=old.problem)
+        rec = _record(self.checks, ctx, old.page, old.line_rects, lines, result, old.problem)
         return ToolResult(model_text=_report(rec, result, kind), label="Düzeltmeyle tekrar kontrol edildi",
                           evidence_ref=rec.check_id)
