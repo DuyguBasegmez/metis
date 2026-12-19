@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app import verifier
-from app.api import documents, health, stream
+from app.api import documents, eval as eval_api, health, stream
 from app.db import Base, engine
 from app.ingest import tables as _ingest_tables  # noqa: F401  # register tables on Base
 from app.learner import tables as _learner_tables  # noqa: F401
@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Metis", lifespan=lifespan)
 app.add_middleware(RateLimitMiddleware)
 
-for module in (health, stream, documents):
+for module in (health, stream, documents, eval_api):
     app.include_router(module.router, prefix="/api")
 
 
